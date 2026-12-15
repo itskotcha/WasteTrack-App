@@ -1,4 +1,4 @@
-# wastetrack
+# wastetrack_proto
 
 A new Flutter project.
 
