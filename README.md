@@ -1,17 +1,121 @@
-# wastetrack_proto
+# WasteTrack — แอปติดตามรถเก็บขยะ (ต้นแบบ)
 
-A new Flutter project.
+แอป Android ต้นแบบสำหรับพนักงานเก็บขยะขององค์การบริหารส่วนตำบลแม่คะ อำเภอฝาง จังหวัดเชียงใหม่
+ส่วนหนึ่งของโครงงาน **การพัฒนาระบบติดตามรถขยะสำหรับองค์การบริหารส่วนตำบลแม่คะ อำเภอฝาง จังหวัดเชียงใหม่**
 
-## Getting Started
+แอปติดตามตำแหน่งรถด้วย GPS แจ้งเตือนเมื่อถึงจุดถังขยะทีละจุดตามลำดับ แนะนำเส้นทางเก็บ
+และบันทึกผลการเก็บทุกจุดขึ้น Supabase ใช้ได้แม้ไม่มีสัญญาณอินเทอร์เน็ต
 
-This project is a starting point for a Flutter application.
+![จุดถังขยะ 826 จุดจากการลงพื้นที่ แยกตามเส้นทาง Day1–Day5](docs/bin-map.png)
 
-A few resources to get you started if this is your first Flutter project:
+*จุดถังขยะ 826 จุดที่บันทึกจากการลงพื้นที่ร่วมกับทีมเก็บขยะ 5 วัน ใช้เป็นข้อมูลตั้งต้นของแอป*
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## ปัญหาที่แก้
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+ทีมเก็บขยะทำงานช่วงประมาณตี 3 ถึง 7 โมงเช้า ถังหลายจุดอยู่ในซอยแคบหรือสองฝั่งถนนติดกัน
+พนักงานจึงพลาดจุดได้ง่าย และหน่วยงานไม่มีข้อมูลว่ารอบไหนเก็บครบหรือไม่ แอปนี้ช่วยให้
+
+- พนักงานรู้ว่าจุดถัดไปอยู่ตรงไหน และได้รับการแจ้งเตือนเมื่อถึงจุด
+- หัวหน้างานเห็นว่าแต่ละรอบเก็บจุดไหนแล้ว จุดไหนเก็บไม่ได้ และเพราะอะไร
+
+## ความสามารถ
+
+- **ติดตาม GPS ทุก 1 วินาที** แสดงค่าความคลาดเคลื่อน (±ม.) และส่งตำแหน่งรถขึ้นระบบทุก 10 วินาที
+- **แจ้งเตือน Geofence ทีละจุดตามลำดับ** ถังสองฝั่งถนนจะไม่แจ้งพร้อมกัน
+  - มองล่วงหน้า 2–3 จุด แต่ไม่บังคับให้เรียงเป๊ะ
+  - ถ้าข้ามไปเก็บจุดอื่นก่อน (เช่น 1-2-3 แล้วไป 6-7) พอย้อนกลับไปจุด 5 จะไม่แจ้ง 6, 7 ซ้ำ
+- **ปุ่มยืนยัน** เก็บแล้ว / เก็บแล้วทั้งกลุ่ม (ถังที่อยู่ห่างกันไม่กี่เมตร) / เก็บไม่ได้ พร้อมเลือกสาเหตุ / ข้ามจุด / ไม่ใช่จุดนี้
+- **แนะนำเส้นทาง** ด้วย Clarke-Wright Savings แล้วปรับด้วย 2-opt ใช้ระยะตามถนนจริงจาก OSRM
+  (ถ้าออฟไลน์ใช้ระยะเส้นตรงด้วย Haversine) คำนวณใหม่ทุกครั้งที่สถานะจุดเปลี่ยน
+- **ทำงานออฟไลน์** ข้อมูลเข้าคิวในเครื่องก่อน แล้วส่งขึ้น Supabase เองเมื่อกลับมามีสัญญาณ
+- **แจ้งตำแหน่งถังจริง** พนักงานยืนที่ถังแล้วส่งคำขอย้ายหมุด หัวหน้างานอนุมัติก่อนหมุดจะย้าย
+- **โหมดจำลอง** แตะแผนที่เพื่อย้ายตำแหน่งรถ ใช้ทดสอบที่โต๊ะได้โดยไม่ต้องออกไปเดิน
+- **ส่งออกบันทึกเป็น CSV** ทุกเหตุการณ์มีเวลา จุด การกระทำ พิกัด และค่าความคลาดเคลื่อน
+
+<!-- ภาพหน้าจอแอป: เพิ่มไฟล์ไว้ที่ docs/screenshots/ แล้วใส่ตารางภาพตรงนี้ -->
+
+## เทคโนโลยีที่ใช้
+
+| ส่วน | เทคโนโลยี |
+|---|---|
+| แอปมือถือ | Flutter (Dart), Android |
+| แผนที่ | flutter_map + OpenStreetMap (ไม่ต้องใช้ Google Maps API key) |
+| ตำแหน่ง | geolocator |
+| ฐานข้อมูล | Supabase (PostgreSQL) ผ่าน supabase_flutter |
+| เส้นทางตามถนน | OSRM |
+| อัลกอริทึม | Haversine, Clarke-Wright Savings, 2-opt |
+| เก็บข้อมูลในเครื่อง | shared_preferences (คิวออฟไลน์ ค่าตั้งค่า บันทึกเหตุการณ์) |
+| ทดสอบ | flutter_test (8 test cases ของตรรกะแจ้งเตือนและการจัดเส้นทาง) |
+
+## โครงสร้างโปรเจกต์
+
+```
+lib/
+├── main.dart            # เริ่มแอปและเชื่อม Supabase
+├── routes_page.dart     # หน้าเลือกเส้นทาง Day1–Day5 / TEST และสถานะการซิงก์
+├── home_page.dart       # หน้าแผนที่ GPS แผงแจ้งเตือน และเมนู
+├── points_page.dart     # รายการจุด ลากเพื่อแก้ลำดับ แตะเพื่อเปลี่ยนสถานะ
+├── supervisor_page.dart # หน้าหัวหน้างาน อนุมัติคำขอย้ายหมุด
+├── alert_engine.dart    # ตรรกะเลือกจุดที่จะแจ้งเตือนตามลำดับ
+├── route_planner.dart   # Clarke-Wright + 2-opt
+├── road_router.dart     # ขอเส้นทางและระยะตามถนนจาก OSRM
+├── geo.dart             # Haversine Formula
+├── repo.dart            # อ่าน/เขียน Supabase และคิวออฟไลน์
+├── store.dart           # ค่าตั้งค่าและบันทึกเหตุการณ์ในเครื่อง
+└── models.dart
+supabase/
+├── 01_schema.sql        # ตาราง สิทธิ์ และเส้นทาง TEST
+├── 02_seed_mymaps.sql   # จุดถังจาก My Maps 826 จุด แบ่งเป็น Day1–Day5
+└── 03_queries.sql       # คำสั่งดูผลหลังทดสอบ
+test/logic_test.dart     # เทสต์ตรรกะ
+```
+
+## วิธีติดตั้งและรัน
+
+### 1. ตั้งค่า Supabase
+
+1. สร้างโปรเจกต์ที่ [supabase.com](https://supabase.com) (แพ็กเกจฟรีใช้ได้ แนะนำ Region Singapore)
+2. เปิด **SQL Editor** แล้วรันไฟล์ตามลำดับ `supabase/01_schema.sql` และ `supabase/02_seed_mymaps.sql`
+3. คัดลอก **Project URL** และ **anon public key** จาก Project Settings > API
+
+### 2. รันแอป
+
+ต้องมี Flutter (stable) และ Android Studio หรือโทรศัพท์ Android ที่เปิด USB debugging
+
+```bash
+git clone https://github.com/itskotcha/WasteTrack-App.git
+cd WasteTrack-App
+cp env.example.json env.json   # แล้วใส่ SUPABASE_URL และ SUPABASE_ANON_KEY
+flutter pub get
+flutter test
+flutter run --dart-define-from-file=env.json
+```
+
+`env.json` อยู่ใน `.gitignore` แล้ว คีย์จะไม่ขึ้น Git
+ถ้าต้องการไฟล์ติดตั้ง ใช้ `flutter build apk --debug --dart-define-from-file=env.json`
+
+บน Windows ดับเบิลคลิก `setup.bat` เพื่อเตรียมโปรเจกต์ (pub get, analyze, test) และ `run_on_phone.bat` เพื่อรันลงโทรศัพท์
+
+### 3. ลองใช้งาน
+
+1. เปิดเส้นทาง **TEST** แล้วเพิ่มจุดด้วยเมนู "เพิ่มจุดที่ตำแหน่งปัจจุบัน" หรือกดค้างบนแผนที่
+2. เปิด **โหมดจำลอง** (ปุ่มรูปนิ้วมุมขวาบน) แล้วแตะแผนที่เพื่อเลื่อนรถผ่านจุดต่าง ๆ
+3. ลองกดยืนยันแต่ละแบบ แล้วดูผลในตาราง `collection_events` ของ Supabase
+
+รายละเอียดการตั้งค่า กรณีทดสอบภาคสนาม และวิธีเช็ก GNSS ของโทรศัพท์ อยู่ใน [README_TH.md](README_TH.md)
+
+## ข้อจำกัดของต้นแบบ
+
+- สิทธิ์ใน `01_schema.sql` เปิดให้ anon อ่านและเขียนได้ทุกตาราง ก่อนใช้งานจริงต้องเปลี่ยนเป็น Supabase Auth แยกตามบทบาท
+- หน้าหัวหน้างานใช้ PIN (ตั้งด้วย `SUPERVISOR_PIN` ใน `env.json`) แทนระบบล็อกอินจริง
+- ใช้เซิร์ฟเวอร์สาธิตของ OSRM ซึ่งไม่เหมาะกับการใช้งานจริง
+- ฟีเจอร์คำขอย้ายหมุดใช้ view `location_request_view` และฟังก์ชัน `approve/reject/revert_location_request` ใน Supabase ซึ่งยังไม่อยู่ในโฟลเดอร์ `supabase/`
+
+## บทบาทของฉัน
+
+โครงงานจบการศึกษา สาขาวิศวกรรมซอฟต์แวร์ มหาวิทยาลัยเทคโนโลยีราชมงคลล้านนา
+
+- ลงพื้นที่สัมภาษณ์และสังเกตการทำงานจริงกับทีมเก็บขยะ 5 วัน บันทึกพิกัดถังขยะ 826 จุดใน My Maps แล้วนำเข้า Supabase
+- วิเคราะห์ความต้องการและจัดทำ SRS, Use Case, BPMN และ C4 Model
+- ออกแบบกติกาการแจ้งเตือนตามลำดับร่วมกับอาจารย์ที่ปรึกษา และพัฒนาแอปต้นแบบด้วย Flutter + Supabase
+- เขียนเทสต์ตรรกะการแจ้งเตือนและการจัดเส้นทาง
