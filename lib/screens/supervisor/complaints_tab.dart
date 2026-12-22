@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/thai_format.dart';
 import '../../widgets/app_icon.dart';
 import 'complaint_detail_screen.dart';
+import 'location_requests_pane.dart';
 
 /// S16 · เรื่องแจ้ง: แจ้งปัญหาขยะ / แก้ตำแหน่งหมุด
 class ComplaintsTab extends StatefulWidget {
@@ -27,6 +28,7 @@ class ComplaintsTabState extends State<ComplaintsTab> {
   Map<String, String> _thumbs = const {};
   String? _error;
   int _segment = 0;
+  int? _requestCount;
   ComplaintStatus? _filter; // null = ทั้งหมด
 
   @override
@@ -80,21 +82,17 @@ class ComplaintsTabState extends State<ComplaintsTab> {
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
           child: _Segmented(
             index: _segment,
-            labels: ['แจ้งปัญหาขยะ ${count(null)}', 'แก้ตำแหน่งหมุด ${widget.pendingRequests}'],
+            labels: ['แจ้งปัญหาขยะ ${count(null)}', 'แก้ตำแหน่งหมุด ${_requestCount ?? widget.pendingRequests}'],
             onChanged: (i) => setState(() => _segment = i),
           ),
         ),
         if (_segment == 1)
           Expanded(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Text(
-                  'คำขอแก้ตำแหน่งหมุดจากมือถือประจำรถ (S4–S5) จะเพิ่มในขั้นถัดไป',
-                  textAlign: TextAlign.center,
-                  style: AppText.body.copyWith(color: c.textSecondary),
-                ),
-              ),
+            child: LocationRequestsPane(
+              onChanged: widget.onChanged,
+              onCount: (n) {
+                if (mounted) setState(() => _requestCount = n);
+              },
             ),
           )
         else ...[

@@ -8,10 +8,21 @@ import '../theme/theme_controller.dart';
 
 /// พื้นหลังแผนที่ (CARTO ตามโหมดสว่าง/มืดของแอป)
 class AppMapTiles extends StatelessWidget {
-  const AppMapTiles({super.key});
+  const AppMapTiles({super.key, this.satellite = false});
+
+  /// ภาพถ่ายดาวเทียม (Esri World Imagery) ใช้ดูว่าหมุดตรงถังจริงไหม
+  final bool satellite;
 
   @override
   Widget build(BuildContext context) {
+    if (satellite) {
+      return TileLayer(
+        urlTemplate:
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        userAgentPackageName: 'th.ac.rmutl.wastetrack',
+        maxNativeZoom: 19,
+      );
+    }
     final dark = ThemeScope.of(context).isDark;
     return TileLayer(
       urlTemplate:

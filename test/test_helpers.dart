@@ -9,6 +9,7 @@ import 'package:wastetrack_app/data/citizen_repository.dart';
 import 'package:wastetrack_app/data/complaint_admin_repository.dart';
 import 'package:wastetrack_app/data/complaint_repository.dart';
 import 'package:wastetrack_app/data/device_services.dart';
+import 'package:wastetrack_app/data/location_request_repository.dart';
 import 'package:wastetrack_app/data/supervisor_repository.dart';
 import 'package:wastetrack_app/data/models.dart';
 import 'package:wastetrack_app/theme/theme_controller.dart';
@@ -192,6 +193,50 @@ class FakeComplaintAdminRepository implements ComplaintAdminRepository {
   Future<void> resolve(String id, String? note) async => calls.add('resolve $id $note');
 }
 
+/// คำขอแก้ตำแหน่ง: T05 ย้าย ~14 ม. (GPS ±4), T118 ย้าย ~3 ม. (GPS ±8 = น้อยกว่าความคลาดเคลื่อน)
+class FakeLocationRequestRepository implements LocationRequestRepository {
+  final calls = <String>[];
+
+  @override
+  Future<List<LocationRequest>> list({required bool pending}) async {
+    if (!pending) return const [];
+    final now = DateTime.now();
+    return [
+      LocationRequest(
+        id: 'q1',
+        binCode: 'T05',
+        binSeq: 5,
+        routeCode: 'TEST',
+        routeName: 'เส้นทางทดลอง',
+        current: const LatLng(19.84, 99.21),
+        reported: const LatLng(19.840127, 99.21),
+        accuracy: 4,
+        status: 'pending',
+        createdAt: now,
+      ),
+      LocationRequest(
+        id: 'q2',
+        binCode: 'T118',
+        binSeq: 118,
+        routeCode: 'Day1',
+        routeName: 'วันที่ 1',
+        villageMoo: '1',
+        current: const LatLng(19.85, 99.22),
+        reported: const LatLng(19.850027, 99.22),
+        accuracy: 8,
+        status: 'pending',
+        createdAt: now,
+      ),
+    ];
+  }
+
+  @override
+  Future<void> approve(String id, {LatLng? adjusted}) async => calls.add('approve $id ${adjusted != null}');
+
+  @override
+  Future<void> reject(String id) async => calls.add('reject $id');
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
@@ -208,6 +253,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     auth: FakeAuthRepository(),
     supervisor: FakeSupervisorRepository(),
     complaintAdmin: FakeComplaintAdminRepository(),
+    locationRequests: FakeLocationRequestRepository(),
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);
