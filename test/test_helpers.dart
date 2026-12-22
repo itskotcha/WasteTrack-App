@@ -12,18 +12,20 @@ import 'package:wastetrack_app/theme/theme_controller.dart';
 class FakeCitizenRepository implements CitizenRepository {
   int statusCalls = 0;
 
-  @override
-  Future<List<Village>> villages() async => const [
-        Village(moo: '1'),
-        Village(moo: '6', name: 'บ้านแม่คะ'),
-      ];
+  static const _days = [
+    CollectionDay(code: 'Day1', name: 'วันที่ 1', villages: '1, 13, 10', total: 3),
+    CollectionDay(code: 'Day2', name: 'วันที่ 2', villages: '6, 14, 9', total: 3),
+  ];
 
   @override
-  Future<VillageStatus> villageStatus(String moo) async {
+  Future<List<CollectionDay>> days() async => _days;
+
+  @override
+  Future<RouteStatus> routeStatus(String code) async {
     statusCalls++;
     final now = DateTime.now();
-    return VillageStatus(
-      village: Village(moo: moo, name: moo == '6' ? 'บ้านแม่คะ' : null),
+    return RouteStatus(
+      day: _days.firstWhere((d) => d.code == code),
       total: 3,
       collected: 1,
       roundStartedAt: now.subtract(const Duration(hours: 1)),

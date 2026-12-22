@@ -3,22 +3,22 @@ import 'models.dart';
 
 /// ข้อมูลที่หน้าประชาชนใช้ (แยกเป็น interface เพื่อเทสต์ได้โดยไม่ต่อเน็ต)
 abstract class CitizenRepository {
-  Future<List<Village>> villages();
-  Future<VillageStatus> villageStatus(String moo);
+  Future<List<CollectionDay>> days();
+  Future<RouteStatus> routeStatus(String code);
 }
 
 class SupabaseCitizenRepository implements CitizenRepository {
   @override
-  Future<List<Village>> villages() async {
+  Future<List<CollectionDay>> days() async {
     if (!Backend.isReady) throw BackendNotConfigured();
-    final rows = await Backend.client.from('villages').select().order('sort');
-    return [for (final r in rows) Village.fromJson(r)];
+    final res = await Backend.client.rpc('citizen_routes');
+    return [for (final r in (res as List)) CollectionDay.fromJson(Map<String, dynamic>.from(r as Map))];
   }
 
   @override
-  Future<VillageStatus> villageStatus(String moo) async {
+  Future<RouteStatus> routeStatus(String code) async {
     if (!Backend.isReady) throw BackendNotConfigured();
-    final res = await Backend.client.rpc('citizen_village_status', params: {'p_moo': moo});
-    return VillageStatus.fromJson(Map<String, dynamic>.from(res as Map));
+    final res = await Backend.client.rpc('citizen_route_status', params: {'p_route': code});
+    return RouteStatus.fromJson(Map<String, dynamic>.from(res as Map));
   }
 }

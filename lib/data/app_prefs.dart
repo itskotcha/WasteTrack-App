@@ -31,7 +31,7 @@ class AppPrefs {
     }
   }
 
-  /// หมู่บ้านที่ประชาชนเลือกดู
-  String? get citizenMoo => _p.getString('citizen_moo');
-  Future<void> setCitizenMoo(String moo) => _p.setString('citizen_moo', moo);
+  /// วันเก็บ (เส้นทาง) ที่ประชาชนเลือกดู เช่น 'Day2'
+  String? get citizenRoute => _p.getString('citizen_route');
+  Future<void> setCitizenRoute(String code) => _p.setString('citizen_route', code);
 }

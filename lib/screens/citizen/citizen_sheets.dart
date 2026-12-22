@@ -7,28 +7,34 @@ import '../../utils/thai_format.dart';
 import '../../widgets/app_sheet.dart';
 import '../../widgets/map_parts.dart';
 
-/// OV7 · เลือกหมู่บ้าน — คืนค่าหมู่บ้านที่เลือก (หรือ null ถ้าปิด)
-Future<Village?> showVillagePicker(
+/// OV7 · เลือกวันเก็บขยะ — คืนค่าวันที่เลือก (หรือ null ถ้าปิด)
+Future<CollectionDay?> showDayPicker(
   BuildContext context, {
-  required List<Village> villages,
-  String? selectedMoo,
+  required List<CollectionDay> days,
+  String? selected,
   bool dismissible = true,
 }) {
-  return showAppSheet<Village>(
+  return showAppSheet<CollectionDay>(
     context,
-    title: 'เลือกหมู่บ้าน',
+    title: 'เลือกวันเก็บขยะ',
     buttonLabel: dismissible ? 'ปิด' : null,
     children: (ctx) {
       final c = ctx.colors;
       return [
-        for (var i = 0; i < villages.length; i++)
+        for (var i = 0; i < days.length; i++)
           SheetRow(
-            key: ValueKey('village-${villages[i].moo}'),
+            key: ValueKey('day-${days[i].code}'),
             divider: i > 0,
-            title: villages[i].label,
-            titleColor: villages[i].moo == selectedMoo ? c.accentPrimary : null,
-            subtitle: villages[i].moo == selectedMoo ? 'เลือกอยู่' : null,
-            onTap: () => Navigator.of(ctx).pop(villages[i]),
+            icon: 'calendar',
+            iconColor: days[i].code == selected ? c.accentPrimary : c.textSecondary,
+            title: days[i].name,
+            titleColor: days[i].code == selected ? c.accentPrimary : null,
+            subtitle: [
+              if (days[i].villagesLabel.isNotEmpty) days[i].villagesLabel,
+              '${days[i].total} จุด',
+              if (days[i].code == selected) 'เลือกอยู่',
+            ].join(' · '),
+            onTap: () => Navigator.of(ctx).pop(days[i]),
           ),
       ];
     },
@@ -36,7 +42,7 @@ Future<Village?> showVillagePicker(
 }
 
 /// OV14 · ข้อมูลจุดถังขยะ (แตะหมุดบนแผนที่)
-Future<void> showBinInfoSheet(BuildContext context, BinPoint bin, Village village) {
+Future<void> showBinInfoSheet(BuildContext context, BinPoint bin, CollectionDay day) {
   return showAppSheet<void>(
     context,
     title: 'ข้อมูลจุดถังขยะ',
@@ -50,7 +56,7 @@ Future<void> showBinInfoSheet(BuildContext context, BinPoint bin, Village villag
               ? 'วันนี้ ${ThaiFormat.time(at)}'
               : ThaiFormat.dateTime(at);
       final detail = switch (bin.status) {
-        BinStatus.pending => 'อยู่ในเส้นทางเก็บของหมู่บ้าน · รถยังไม่ถึงจุดนี้',
+        BinStatus.pending => 'อยู่ในเส้นทางเก็บ${day.name} · รถยังไม่ถึงจุดนี้',
         BinStatus.collected => 'รถเก็บเรียบร้อยแล้ว${when == null ? '' : ' · $when'}',
         BinStatus.skipped => 'พนักงานกดข้ามจุดนี้${when == null ? '' : ' · $when'}',
         BinStatus.failed => 'เก็บไม่ได้${when == null ? '' : ' · $when'} · แจ้งหัวหน้าฝ่ายแล้ว',
@@ -65,9 +71,9 @@ Future<void> showBinInfoSheet(BuildContext context, BinPoint bin, Village villag
           subtitle: detail,
         ),
         SheetRow(
-          icon: 'home',
+          icon: 'calendar',
           iconColor: c.accentPrimary,
-          title: '${village.label} · จุดที่ ${bin.seq}',
+          title: '${day.name} · จุดที่ ${bin.seq}',
           subtitle: [
             'รหัสจุด ${bin.code}',
             if (bin.note != null && bin.note!.trim().isNotEmpty) bin.note!.trim(),

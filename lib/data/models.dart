@@ -18,17 +18,28 @@ enum BinStatus {
       };
 }
 
-class Village {
-  const Village({required this.moo, this.name});
+/// วันเก็บขยะ = เส้นทางรายวันที่ลงพื้นที่เก็บพิกัดไว้ (Day1–Day5)
+class CollectionDay {
+  const CollectionDay({required this.code, required this.name, this.villages, this.total = 0});
 
-  final String moo;
-  final String? name;
+  final String code;
+  final String name;
 
-  /// "หมู่ 6 บ้านแม่คะ" หรือ "หมู่ 6" ถ้ายังไม่มีชื่อบ้าน
-  String get label => name == null || name!.isEmpty ? 'หมู่ $moo' : 'หมู่ $moo $name';
+  /// หมู่ที่รถผ่านในวันนั้น ตามที่บันทึกไว้กับเส้นทาง เช่น "6, 14, 9"
+  final String? villages;
+  final int total;
 
-  factory Village.fromJson(Map<String, dynamic> j) =>
-      Village(moo: j['moo'].toString(), name: j['name'] as String?);
+  String get villagesLabel => villages == null || villages!.trim().isEmpty ? '' : 'หมู่ ${villages!.trim()}';
+
+  /// "วันที่ 2 · หมู่ 6, 14, 9"
+  String get label => villagesLabel.isEmpty ? name : '$name · $villagesLabel';
+
+  factory CollectionDay.fromJson(Map<String, dynamic> j) => CollectionDay(
+        code: j['code'] as String,
+        name: (j['name'] as String?) ?? j['code'] as String,
+        villages: j['villages'] as String?,
+        total: (j['total'] as num?)?.toInt() ?? 0,
+      );
 }
 
 class BinPoint {
@@ -71,10 +82,10 @@ class TruckPosition {
   bool isLive(DateTime now) => now.difference(recordedAt).inMinutes < 5;
 }
 
-/// สถานะวันนี้ของหมู่บ้าน (จากฟังก์ชัน citizen_village_status ใน Supabase)
-class VillageStatus {
-  const VillageStatus({
-    required this.village,
+/// สถานะวันนี้ของเส้นทาง (จากฟังก์ชัน citizen_route_status ใน Supabase)
+class RouteStatus {
+  const RouteStatus({
+    required this.day,
     required this.total,
     required this.collected,
     required this.bins,
@@ -84,7 +95,7 @@ class VillageStatus {
     this.truck,
   });
 
-  final Village village;
+  final CollectionDay day;
   final int total;
   final int collected;
   final List<BinPoint> bins;
@@ -97,10 +108,10 @@ class VillageStatus {
   bool get isDone => hasRoundToday && (roundEndedAt != null || (total > 0 && collected >= total));
   bool get isCollecting => hasRoundToday && !isDone;
 
-  factory VillageStatus.fromJson(Map<String, dynamic> j) {
+  factory RouteStatus.fromJson(Map<String, dynamic> j) {
     final truck = j['truck'] as Map<String, dynamic>?;
-    return VillageStatus(
-      village: Village(moo: j['moo'].toString(), name: j['name'] as String?),
+    return RouteStatus(
+      day: CollectionDay.fromJson(j),
       total: (j['total'] as num?)?.toInt() ?? 0,
       collected: (j['collected'] as num?)?.toInt() ?? 0,
       roundStartedAt: _time(j['round_started_at']),

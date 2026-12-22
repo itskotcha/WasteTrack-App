@@ -18,7 +18,7 @@ import '../../widgets/map_parts.dart';
 import '../../widgets/placeholder_screen.dart';
 import 'citizen_sheets.dart';
 
-/// P1 · ประชาชน: รถและจุดเก็บในหมู่บ้าน
+/// P1 · ประชาชน: รถและจุดเก็บตามวันเก็บขยะ
 class CitizenHomeScreen extends StatefulWidget {
   const CitizenHomeScreen({super.key, required this.repository, this.showMap = true});
 
@@ -35,9 +35,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
   static const refreshEvery = Duration(seconds: 30);
   static const fallbackCenter = LatLng(19.8466, 99.2117); // อบต.แม่คะ
 
-  List<Village> _villages = const [];
-  String? _moo;
-  VillageStatus? _status;
+  List<CollectionDay> _days = const [];
+  String? _route;
+  RouteStatus? _status;
   String? _error;
   DateTime? _lastOk;
   bool _loading = true;
@@ -47,7 +47,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _moo = AppPrefs.instance.citizenMoo;
+    _route = AppPrefs.instance.citizenRoute;
     _start();
   }
 
@@ -65,9 +65,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
 
   Future<void> _start() async {
     try {
-      final v = await widget.repository.villages();
+      final d = await widget.repository.days();
       if (!mounted) return;
-      setState(() => _villages = v);
+      setState(() => _days = d);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -75,9 +75,10 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
         _loading = false;
       });
     }
-    if (_moo == null) {
+    if (!mounted) return;
+    if (_route == null) {
       setState(() => _loading = false);
-      if (_villages.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _pickVillage());
+      if (_days.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => _pickDay());
     } else {
       await _refresh();
     }
@@ -85,11 +86,11 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
   }
 
   Future<void> _refresh() async {
-    final moo = _moo;
-    if (moo == null) return;
+    final route = _route;
+    if (route == null) return;
     try {
-      final s = await widget.repository.villageStatus(moo);
-      if (!mounted || moo != _moo) return;
+      final s = await widget.repository.routeStatus(route);
+      if (!mounted || route != _route) return;
       setState(() {
         _status = s;
         _error = null;
@@ -113,25 +114,28 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
     return s.length > 120 ? '${s.substring(0, 120)}…' : s;
   }
 
-  Future<void> _pickVillage() async {
-    if (_villages.isEmpty) {
+  Future<void> _pickDay() async {
+    if (_days.isEmpty) {
+      _timer?.cancel();
       await _start();
       return;
     }
-    final v = await showVillagePicker(context, villages: _villages, selectedMoo: _moo);
-    if (v == null || !mounted) return;
-    await AppPrefs.instance.setCitizenMoo(v.moo);
+    final d = await showDayPicker(context, days: _days, selected: _route);
+    if (d == null || !mounted) return;
+    await AppPrefs.instance.setCitizenRoute(d.code);
     setState(() {
-      _moo = v.moo;
+      _route = d.code;
       _status = null;
       _loading = true;
     });
     await _refresh();
   }
 
-  Village get _village => _villages.firstWhere(
-        (v) => v.moo == _moo,
-        orElse: () => Village(moo: _moo ?? '-'),
+  CollectionDay get _day =>
+      _status?.day ??
+      _days.firstWhere(
+        (d) => d.code == _route,
+        orElse: () => CollectionDay(code: _route ?? '-', name: _route ?? '-'),
       );
 
   void _openReport() {
@@ -173,13 +177,13 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _VillageChip(
-              label: _moo == null ? 'เลือกหมู่บ้านของคุณ' : _village.label,
-              onTap: _pickVillage,
+            _DayChip(
+              label: _route == null ? 'เลือกวันเก็บขยะของคุณ' : _day.label,
+              onTap: _pickDay,
             ),
             const SizedBox(height: 12),
             _StatusCard(
-              village: _moo == null ? null : _village,
+              day: _route == null ? null : _day,
               status: _status,
               loading: _loading,
               error: _error,
@@ -208,7 +212,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
       map = Container(color: c.bgSubtle);
     } else {
       map = FlutterMap(
-        key: ValueKey('map-$_moo-${points.isEmpty}'),
+        key: ValueKey('map-$_route-${points.isEmpty}'),
         options: MapOptions(
           initialCenter: fallbackCenter,
           initialZoom: 14,
@@ -228,7 +232,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
                 width: 30,
                 height: 30,
                 child: GestureDetector(
-                  onTap: () => showBinInfoSheet(context, b, _village),
+                  onTap: () => showBinInfoSheet(context, b, _day),
                   child: MapPinMarker(label: '${b.seq}', color: binStatusColor(c, b.status)),
                 ),
               ),
@@ -265,8 +269,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
   }
 }
 
-class _VillageChip extends StatelessWidget {
-  const _VillageChip({required this.label, required this.onTap});
+class _DayChip extends StatelessWidget {
+  const _DayChip({required this.label, required this.onTap});
 
   final String label;
   final VoidCallback onTap;
@@ -279,13 +283,13 @@ class _VillageChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const Key('village-chip'),
+        key: const Key('day-chip'),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
             children: [
-              AppIcon('home', size: 18, color: c.textPrimary),
+              AppIcon('calendar', size: 18, color: c.textPrimary),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(label, style: AppText.bodyStrong.copyWith(color: c.textPrimary)),
@@ -301,15 +305,15 @@ class _VillageChip extends StatelessWidget {
 
 class _StatusCard extends StatelessWidget {
   const _StatusCard({
-    required this.village,
+    required this.day,
     required this.status,
     required this.loading,
     required this.error,
     required this.lastOk,
   });
 
-  final Village? village;
-  final VillageStatus? status;
+  final CollectionDay? day;
+  final RouteStatus? status;
   final bool loading;
   final String? error;
   final DateTime? lastOk;
@@ -325,32 +329,32 @@ class _StatusCard extends StatelessWidget {
     Color iconColor = c.statusTruck;
     bool live = false;
 
-    if (village == null) {
-      title = 'ยังไม่ได้เลือกหมู่บ้าน';
-      detail = 'แตะ "เปลี่ยน" ด้านบนเพื่อเลือกหมู่บ้านที่จะดูรถขยะ';
+    if (day == null) {
+      title = 'ยังไม่ได้เลือกวันเก็บขยะ';
+      detail = 'แตะ "เปลี่ยน" ด้านบนเพื่อเลือกวันที่รถผ่านบ้านคุณ';
       iconColor = c.textSecondary;
     } else if (s == null) {
       title = loading ? 'กำลังโหลดข้อมูล…' : 'โหลดข้อมูลไม่ได้';
       detail = error ?? 'รอสักครู่';
       iconColor = error == null ? c.textSecondary : c.statusFailed;
     } else {
-      final name = 'หมู่ ${s.village.moo}';
+      final name = s.day.name;
       if (s.isCollecting) {
-        title = 'รถกำลังเก็บใน$name';
+        title = 'รถกำลังเก็บเส้นทาง$name';
         live = s.truck?.isLive(now) ?? false;
       } else if (s.isDone) {
-        title = 'เก็บใน$name ครบแล้ววันนี้';
+        title = 'เก็บเส้นทาง$name ครบแล้ว';
         iconColor = c.statusCollected;
       } else {
-        title = 'วันนี้ยังไม่มีรอบเก็บใน$name';
+        title = 'วันนี้ยังไม่มีรอบเก็บเส้นทาง$name';
         iconColor = c.textSecondary;
       }
       final updated = s.updatedAt ?? lastOk;
       detail = [
         if (s.hasRoundToday)
-          'เก็บแล้ว ${s.collected} จาก ${s.total} จุดในหมู่บ้าน'
+          'เก็บแล้ว ${s.collected} จาก ${s.total} จุด'
         else
-          'จุดเก็บในหมู่บ้าน ${s.total} จุด',
+          'จุดเก็บในเส้นทาง ${s.total} จุด',
         if (updated != null) 'อัปเดต ${ThaiFormat.time(updated)}',
         if (error != null) 'ออฟไลน์',
       ].join(' · ');
