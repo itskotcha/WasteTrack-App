@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wastetrack_app/app.dart';
 import 'package:wastetrack_app/data/app_prefs.dart';
+import 'package:wastetrack_app/data/auth_repository.dart';
 import 'package:wastetrack_app/data/citizen_repository.dart';
 import 'package:wastetrack_app/data/complaint_repository.dart';
 import 'package:wastetrack_app/data/device_services.dart';
@@ -81,6 +82,30 @@ class FakeDeviceServices implements DeviceServices {
   Future<ComplaintPhoto?> pickPhoto({required bool camera}) async => null;
 }
 
+/// บัญชีทดสอบ: admin@test / pass1234 (หัวหน้าฝ่าย + ผู้ดูแลระบบ)
+class FakeAuthRepository implements AuthRepository {
+  StaffAccount? signedIn;
+
+  @override
+  Future<StaffAccount?> current() async => signedIn;
+
+  @override
+  Future<StaffAccount> signIn(String email, String password) async {
+    if (email != 'admin@test' || password != 'pass1234') {
+      throw const AuthFailure('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
+    }
+    return signedIn = const StaffAccount(
+      email: 'admin@test',
+      displayName: 'กชพร วงศ์ใหญ่',
+      role: StaffRole.supervisor,
+      isAdmin: true,
+    );
+  }
+
+  @override
+  Future<void> signOut() async => signedIn = null;
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
@@ -94,6 +119,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     citizen: repo,
     complaints: complaints,
     device: FakeDeviceServices(),
+    auth: FakeAuthRepository(),
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);

@@ -14,12 +14,16 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.showBack = false,
     this.showThemeToggle = true,
     this.actions = const [],
+    this.onBack,
   });
 
   final String title;
   final bool showBack;
   final bool showThemeToggle;
   final List<Widget> actions;
+
+  /// กดกลับ (ไม่ใส่ = ปิดหน้านี้)
+  final VoidCallback? onBack;
 
   @override
   Size get preferredSize => const Size.fromHeight(56);
@@ -41,7 +45,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
                   TopBarButton(
                     icon: 'arrow_left',
                     tooltip: 'กลับ',
-                    onPressed: () => Navigator.of(context).maybePop(),
+                    onPressed: onBack ?? () => Navigator.of(context).maybePop(),
                   ),
                 if (showBack) const SizedBox(width: 4),
                 Expanded(

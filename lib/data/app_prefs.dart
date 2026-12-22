@@ -35,6 +35,10 @@ class AppPrefs {
   String? get citizenRoute => _p.getString('citizen_route');
   Future<void> setCitizenRoute(String code) => _p.setString('citizen_route', code);
 
+  /// อีเมลเจ้าหน้าที่ที่ล็อกอินครั้งก่อน (ไม่เก็บรหัสผ่าน)
+  String? get staffEmail => _p.getString('staff_email');
+  Future<void> setStaffEmail(String v) => _p.setString('staff_email', v);
+
   /// ข้อมูลผู้แจ้งที่กรอกครั้งก่อน (ไม่เก็บเลขบัตรประชาชนไว้ในเครื่อง)
   String? reporterField(String key) => _p.getString('reporter_$key');
   Future<void> setReporterField(String key, String value) => value.isEmpty

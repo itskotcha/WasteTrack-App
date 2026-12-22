@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app.dart';
 import '../data/app_prefs.dart';
 import '../screens/entry/about_sheet.dart';
 import '../screens/entry/role_select_screen.dart';
@@ -36,7 +37,7 @@ Future<void> showAppMenuSheet(BuildContext context) {
       SheetRow(
         icon: 'settings',
         title: 'เกี่ยวกับแอป',
-        subtitle: 'WasteTrack 0.4.0',
+        subtitle: 'WasteTrack 0.5.0',
         onTap: () {
           Navigator.of(ctx).pop();
           showAboutAppSheet(context);
@@ -48,6 +49,7 @@ Future<void> showAppMenuSheet(BuildContext context) {
         title: 'ออกจากระบบ / เปลี่ยนการใช้งาน',
         titleColor: ctx.colors.statusFailed,
         onTap: () async {
+          await AppServices.instance.auth.signOut();
           await AppPrefs.instance.setRole(null);
           if (!ctx.mounted) return;
           Navigator.of(ctx).pushAndRemoveUntil(

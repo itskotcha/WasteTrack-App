@@ -20,11 +20,11 @@ void main() {
     expect(controller.isDark, isFalse);
   });
 
-  testWidgets('แตะการ์ดเจ้าหน้าที่แล้วเปิดหน้าถัดไป และกดกลับได้', (tester) async {
+  testWidgets('แตะการ์ดเจ้าหน้าที่แล้วเปิดหน้าเข้าสู่ระบบ และกดกลับได้', (tester) async {
     await pumpWasteTrack(tester);
     await tester.tap(find.text('เจ้าหน้าที่'));
     await tester.pumpAndSettle();
-    expect(find.text('กำลังพัฒนา'), findsOneWidget);
+    expect(find.text('สำหรับหัวหน้างาน'), findsOneWidget);
     await tester.tap(find.byTooltip('กลับ'));
     await tester.pumpAndSettle();
     expect(find.text('มือถือประจำรถ'), findsOneWidget);

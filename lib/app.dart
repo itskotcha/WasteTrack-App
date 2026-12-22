@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'data/app_prefs.dart';
+import 'data/auth_repository.dart';
 import 'data/citizen_repository.dart';
 import 'data/complaint_repository.dart';
 import 'data/device_services.dart';
 import 'screens/citizen/citizen_home_screen.dart';
 import 'screens/entry/role_select_screen.dart';
+import 'screens/staff/staff_gate.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 
@@ -16,11 +18,14 @@ class AppServices {
     CitizenRepository? citizen,
     ComplaintRepository? complaints,
     DeviceServices? device,
+    AuthRepository? auth,
     this.showMap = true,
-  })  : citizen = citizen ?? SupabaseCitizenRepository(),
+  })  : auth = auth ?? SupabaseAuthRepository(),
+        citizen = citizen ?? SupabaseCitizenRepository(),
         complaints = complaints ?? SupabaseComplaintRepository(),
         device = device ?? RealDeviceServices();
 
+  final AuthRepository auth;
   final CitizenRepository citizen;
   final ComplaintRepository complaints;
   final DeviceServices device;
@@ -67,5 +72,6 @@ Widget homeForRole(AppRole? role) => switch (role) {
           repository: AppServices.instance.citizen,
           showMap: AppServices.instance.showMap,
         ),
+      AppRole.staff => const StaffGate(),
       _ => const RoleSelectScreen(),
     };

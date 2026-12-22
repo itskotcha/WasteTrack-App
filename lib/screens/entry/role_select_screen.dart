@@ -8,6 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/placeholder_screen.dart';
+import '../staff/staff_gate.dart';
 import 'about_sheet.dart';
 
 /// E1 · เลือกการใช้งาน — หน้าแรกของแอป
@@ -70,8 +71,9 @@ class RoleSelectScreen extends StatelessWidget {
                 iconBackground: c.tintTruck,
                 title: 'เจ้าหน้าที่',
                 subtitle: 'หัวหน้าฝ่าย และเจ้าหน้าที่หน้าเคาน์เตอร์ · เข้าสู่ระบบ',
-                onTap: () => _open(context, 'เจ้าหน้าที่',
-                    'หน้าเข้าสู่ระบบสำหรับหัวหน้าฝ่ายและเจ้าหน้าที่หน้าเคาน์เตอร์'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const StaffGate()),
+                ),
               ),
               const SizedBox(height: 14),
               RoleCard(
