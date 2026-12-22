@@ -469,17 +469,25 @@ class _RoundRow extends StatelessWidget {
         children: [
           Row(
             children: [
-              Text(r.routeName, style: AppText.bodyStrong.copyWith(color: c.textPrimary)),
-              const SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  '${r.routeCode} · ${r.deviceLabel}',
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(
+                      text: r.routeName,
+                      style: AppText.bodyStrong.copyWith(color: c.textPrimary),
+                    ),
+                    TextSpan(
+                      text: '  ${r.routeCode} · ${r.deviceLabel}',
+                      style: AppText.caption.copyWith(color: c.textSecondary),
+                    ),
+                  ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.caption.copyWith(color: c.textSecondary),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
+                constraints: const BoxConstraints(maxWidth: 170),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(999)),
                 child: Row(
@@ -491,7 +499,14 @@ class _RoundRow extends StatelessWidget {
                       decoration: BoxDecoration(color: pillColor, shape: BoxShape.circle),
                     ),
                     const SizedBox(width: 6),
-                    Text(pillText, style: AppText.caption.copyWith(color: pillColor)),
+                    Flexible(
+                      child: Text(
+                        pillText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.caption.copyWith(color: pillColor),
+                      ),
+                    ),
                   ],
                 ),
               ),

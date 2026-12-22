@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
+import 'complaints_tab.dart';
 import 'overview_tab.dart';
 
 /// หน้าหลักหัวหน้าฝ่าย: แถบเมนูล่าง 5 แท็บ (ภาพรวม · เรื่องแจ้ง · เส้นทาง · รายงาน · เพิ่มเติม)
@@ -21,11 +22,12 @@ class SupervisorShell extends StatefulWidget {
 class _SupervisorShellState extends State<SupervisorShell> {
   int _tab = 0;
   int _newComplaints = 0;
+  int _pendingRequests = 0;
   final _overviewKey = GlobalKey<OverviewTabState>();
 
   static const _tabs = [
     ('home', 'ภาพรวม', 'ภาพรวมวันนี้'),
-    ('pin', 'เรื่องแจ้ง', 'เรื่องแจ้งปัญหาขยะ'),
+    ('pin', 'เรื่องแจ้ง', 'เรื่องแจ้ง'),
     ('map', 'เส้นทาง', 'เส้นทาง'),
     ('chart', 'รายงาน', 'รายงาน'),
     ('more', 'เพิ่มเติม', 'เพิ่มเติม'),
@@ -58,13 +60,21 @@ class _SupervisorShellState extends State<SupervisorShell> {
           OverviewTab(
             key: _overviewKey,
             onLoaded: (o) {
-              if (mounted) setState(() => _newComplaints = o.newComplaints);
+              if (mounted) {
+                setState(() {
+                  _newComplaints = o.newComplaints;
+                  _pendingRequests = o.pendingRequests;
+                });
+              }
             },
             onStateChanged: () {
               if (mounted) setState(() {});
             },
           ),
-          const _ComingTab(icon: 'pin', title: 'เรื่องแจ้งปัญหาขยะ', screen: 'S16'),
+          ComplaintsTab(
+            pendingRequests: _pendingRequests,
+            onChanged: () => _overviewKey.currentState?.refresh(),
+          ),
           const _ComingTab(icon: 'map', title: 'เส้นทางและจุดถังขยะ', screen: 'S6'),
           const _ComingTab(icon: 'chart', title: 'รายงาน', screen: 'S8'),
           _MoreTab(account: widget.account),

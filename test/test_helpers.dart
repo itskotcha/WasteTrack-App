@@ -6,6 +6,7 @@ import 'package:wastetrack_app/app.dart';
 import 'package:wastetrack_app/data/app_prefs.dart';
 import 'package:wastetrack_app/data/auth_repository.dart';
 import 'package:wastetrack_app/data/citizen_repository.dart';
+import 'package:wastetrack_app/data/complaint_admin_repository.dart';
 import 'package:wastetrack_app/data/complaint_repository.dart';
 import 'package:wastetrack_app/data/device_services.dart';
 import 'package:wastetrack_app/data/supervisor_repository.dart';
@@ -149,6 +150,48 @@ class FakeSupervisorRepository implements SupervisorRepository {
   }
 }
 
+/// เรื่องแจ้ง 2 เรื่อง: #0001 ใหม่ (หมู่ 6), #0002 แก้ไขแล้ว
+class FakeComplaintAdminRepository implements ComplaintAdminRepository {
+  final calls = <String>[];
+  late List<ComplaintRecord> items = [
+    ComplaintRecord(
+      id: 'c1',
+      caseNo: 1,
+      type: ComplaintType.litter,
+      status: ComplaintStatus.newCase,
+      createdAt: DateTime.now(),
+      detail: 'ถุงขยะกองหน้าวัด',
+      place: 'วันที่ 2 · ใกล้จุด MK-02-003 (12 ม.)',
+      villageNo: '6',
+      siteAddress: 'หน้าวัดแม่คะ',
+      reporter: 'สมศรี ใจดี',
+      phone: '0812345678',
+      citizenId: '1101700203450',
+    ),
+    ComplaintRecord(
+      id: 'c2',
+      caseNo: 2,
+      type: ComplaintType.brokenBin,
+      status: ComplaintStatus.resolved,
+      createdAt: DateTime(2026, 11, 27, 8, 40),
+      channel: 'counter',
+    ),
+  ];
+
+  @override
+  Future<List<ComplaintRecord>> list() async => items;
+
+  @override
+  Future<Map<String, String>> photoUrls(List<String> paths) async => const {};
+
+  @override
+  Future<void> assign(String id, String routeCode, String? note) async =>
+      calls.add('assign $id $routeCode $note');
+
+  @override
+  Future<void> resolve(String id, String? note) async => calls.add('resolve $id $note');
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
@@ -164,6 +207,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     device: FakeDeviceServices(),
     auth: FakeAuthRepository(),
     supervisor: FakeSupervisorRepository(),
+    complaintAdmin: FakeComplaintAdminRepository(),
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);

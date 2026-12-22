@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'data/app_prefs.dart';
 import 'data/auth_repository.dart';
 import 'data/citizen_repository.dart';
+import 'data/complaint_admin_repository.dart';
 import 'data/complaint_repository.dart';
 import 'data/device_services.dart';
 import 'data/supervisor_repository.dart';
@@ -21,15 +22,18 @@ class AppServices {
     DeviceServices? device,
     AuthRepository? auth,
     SupervisorRepository? supervisor,
+    ComplaintAdminRepository? complaintAdmin,
     this.showMap = true,
   })  : auth = auth ?? SupabaseAuthRepository(),
         supervisor = supervisor ?? SupabaseSupervisorRepository(),
+        complaintAdmin = complaintAdmin ?? SupabaseComplaintAdminRepository(),
         citizen = citizen ?? SupabaseCitizenRepository(),
         complaints = complaints ?? SupabaseComplaintRepository(),
         device = device ?? RealDeviceServices();
 
   final AuthRepository auth;
   final SupervisorRepository supervisor;
+  final ComplaintAdminRepository complaintAdmin;
   final CitizenRepository citizen;
   final ComplaintRepository complaints;
   final DeviceServices device;
