@@ -36,7 +36,7 @@ Future<void> showAppMenuSheet(BuildContext context) {
       SheetRow(
         icon: 'settings',
         title: 'เกี่ยวกับแอป',
-        subtitle: 'WasteTrack 0.3.0',
+        subtitle: 'WasteTrack 0.4.0',
         onTap: () {
           Navigator.of(ctx).pop();
           showAboutAppSheet(context);

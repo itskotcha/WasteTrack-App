@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import 'data/app_prefs.dart';
 import 'data/citizen_repository.dart';
+import 'data/complaint_repository.dart';
+import 'data/device_services.dart';
 import 'screens/citizen/citizen_home_screen.dart';
 import 'screens/entry/role_select_screen.dart';
 import 'theme/app_theme.dart';
@@ -10,10 +12,18 @@ import 'theme/theme_controller.dart';
 
 /// ที่เก็บข้อมูลที่ใช้ทั้งแอป (เปลี่ยนเป็นของปลอมได้ตอนเทสต์)
 class AppServices {
-  AppServices({CitizenRepository? citizen, this.showMap = true})
-      : citizen = citizen ?? SupabaseCitizenRepository();
+  AppServices({
+    CitizenRepository? citizen,
+    ComplaintRepository? complaints,
+    DeviceServices? device,
+    this.showMap = true,
+  })  : citizen = citizen ?? SupabaseCitizenRepository(),
+        complaints = complaints ?? SupabaseComplaintRepository(),
+        device = device ?? RealDeviceServices();
 
   final CitizenRepository citizen;
+  final ComplaintRepository complaints;
+  final DeviceServices device;
   final bool showMap;
 
   static late AppServices instance;

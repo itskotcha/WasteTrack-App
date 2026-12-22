@@ -15,8 +15,8 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/map_parts.dart';
-import '../../widgets/placeholder_screen.dart';
 import 'citizen_sheets.dart';
+import 'report_screen.dart';
 
 /// P1 · ประชาชน: รถและจุดเก็บตามวันเก็บขยะ
 class CitizenHomeScreen extends StatefulWidget {
@@ -140,10 +140,7 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> with WidgetsBindi
 
   void _openReport() {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => const PlaceholderScreen(
-        title: 'แจ้งปัญหาขยะ',
-        description: 'หน้าแจ้งปัญหาขยะ (P2) จะทำในขั้นถัดไป',
-      ),
+      builder: (_) => ReportScreen(route: _status),
     ));
   }
 

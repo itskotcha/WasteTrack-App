@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wastetrack_app/app.dart';
 import 'package:wastetrack_app/data/app_prefs.dart';
 import 'package:wastetrack_app/data/citizen_repository.dart';
+import 'package:wastetrack_app/data/complaint_repository.dart';
+import 'package:wastetrack_app/data/device_services.dart';
 import 'package:wastetrack_app/data/models.dart';
 import 'package:wastetrack_app/theme/theme_controller.dart';
 
@@ -59,17 +61,43 @@ class FakeCitizenRepository implements CitizenRepository {
   }
 }
 
+/// รับเรื่องแบบไม่ต่อเน็ต: เก็บเรื่องล่าสุดไว้ตรวจ
+class FakeComplaintRepository implements ComplaintRepository {
+  ComplaintDraft? last;
+
+  @override
+  Future<ComplaintReceipt> submit(ComplaintDraft draft) async {
+    last = draft;
+    return ComplaintReceipt(caseNo: 128, createdAt: DateTime(2026, 12, 23, 9, 30), draft: draft);
+  }
+}
+
+/// GPS อยู่ใกล้จุด MK-02-002
+class FakeDeviceServices implements DeviceServices {
+  @override
+  Future<LatLng?> currentPosition() async => const LatLng(19.8411, 99.2111);
+
+  @override
+  Future<ComplaintPhoto?> pickPhoto({required bool camera}) async => null;
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
-Future<(ThemeController, FakeCitizenRepository)> pumpWasteTrack(
+Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   await AppPrefs.load();
   final repo = FakeCitizenRepository();
-  AppServices.instance = AppServices(citizen: repo, showMap: false);
+  final complaints = FakeComplaintRepository();
+  AppServices.instance = AppServices(
+    citizen: repo,
+    complaints: complaints,
+    device: FakeDeviceServices(),
+    showMap: false,
+  );
   final controller = ThemeController(ThemeMode.dark);
   await tester.pumpWidget(WasteTrackApp(themeController: controller));
   await tester.pumpAndSettle();
-  return (controller, repo);
+  return (controller, repo, complaints);
 }

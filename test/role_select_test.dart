@@ -13,7 +13,7 @@ void main() {
   });
 
   testWidgets('ปุ่มสลับธีมเปลี่ยนโหมดมืดเป็นสว่าง', (tester) async {
-    final (controller, _) = await pumpWasteTrack(tester);
+    final (controller, _, _) = await pumpWasteTrack(tester);
     expect(controller.isDark, isTrue);
     await tester.tap(find.byTooltip('สลับโหมดสว่าง/มืด'));
     await tester.pumpAndSettle();
