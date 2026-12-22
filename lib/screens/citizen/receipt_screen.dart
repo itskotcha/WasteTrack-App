@@ -138,6 +138,28 @@ class ReceiptPaper extends StatelessWidget {
   static const muted = Color(0xFF6B756E);
   static const line = Color(0xFFDBE0DB);
 
+  static Widget _heading(String t) => Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(t, style: AppText.label.copyWith(color: ink, fontWeight: FontWeight.w600)),
+      );
+
+  static List<Widget> _rows(List<(String, String)> rows) => [
+        for (final (label, value) in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 112,
+                  child: Text(label, style: AppText.label.copyWith(color: muted, fontSize: 13)),
+                ),
+                Expanded(child: Text(value)),
+              ],
+            ),
+          ),
+      ];
+
   @override
   Widget build(BuildContext context) {
     final r = receipt;
@@ -146,11 +168,31 @@ class ReceiptPaper extends StatelessWidget {
       ('เลขที่เรื่อง', r.caseLabel),
       ('วันที่รับเรื่อง', '${ThaiFormat.dateTime(r.createdAt)} น.'),
       ('ช่องทาง', 'แอปพลิเคชัน (ประชาชน)'),
+    ];
+    final p = d.reporter;
+    final reporterRows = <(String, String)>[
+      ('ชื่อ-นามสกุล', p.name),
+      ('เลขบัตรประชาชน', p.maskedCitizenId),
+      ('เบอร์โทรศัพท์', p.phone),
+      if (p.lineId != null) ('ID Line', p.lineId!),
+      if (p.email != null) ('Email', p.email!),
+      ('ที่อยู่', p.address ?? '-'),
+    ];
+    final problemRows = <(String, String)>[
       ('ประเภทปัญหา', d.type.label),
-      ('สถานที่', d.place),
-      ('พิกัด', '${d.position.latitude.toStringAsFixed(5)}, ${d.position.longitude.toStringAsFixed(5)}'),
       ('รายละเอียด', d.detail.isEmpty ? '-' : d.detail),
-      ('เบอร์ติดต่อ', d.phone ?? '-'),
+    ];
+    final site = d.site;
+    final village = [
+      if (site.villageName != null) site.villageName!,
+      if (site.villageNo != null) 'หมู่ที่ ${site.villageNo}',
+    ].join(' ');
+    final siteRows = <(String, String)>[
+      ('ขอใช้บริการ', site.wantsService ? 'ขอใช้บริการจัดเก็บขยะ (ชำระค่าธรรมเนียม)' : '-'),
+      ('หมู่บ้าน', village.isEmpty ? '-' : village),
+      ('สถานที่/จุดสังเกต', site.address ?? '-'),
+      ('ตำแหน่ง', d.place),
+      ('พิกัด', '${d.position.latitude.toStringAsFixed(5)}, ${d.position.longitude.toStringAsFixed(5)}'),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
@@ -198,20 +240,13 @@ class ReceiptPaper extends StatelessWidget {
               style: AppText.headline.copyWith(color: ink),
             ),
             const SizedBox(height: 12),
-            for (final (label, value) in rows)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      width: 104,
-                      child: Text(label, style: AppText.label.copyWith(color: muted, fontSize: 13)),
-                    ),
-                    Expanded(child: Text(value)),
-                  ],
-                ),
-              ),
+            ..._rows(rows),
+            _heading('ข้อมูลผู้แจ้ง'),
+            ..._rows(reporterRows),
+            _heading('รายละเอียดปัญหา'),
+            ..._rows(problemRows),
+            _heading('สถานที่จัดเก็บขยะ'),
+            ..._rows(siteRows),
             const SizedBox(height: 10),
             Text('รูปที่แนบ', style: AppText.label.copyWith(color: muted, fontSize: 13)),
             const SizedBox(height: 6),

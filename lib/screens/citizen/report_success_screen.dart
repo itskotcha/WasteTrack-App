@@ -66,6 +66,7 @@ class ReportSuccessScreen extends StatelessWidget {
             decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(16)),
             child: Column(
               children: [
+                _SummaryRow(label: 'ผู้แจ้ง', value: d.reporter.name),
                 _SummaryRow(label: 'ประเภท', value: d.type.label),
                 _SummaryRow(label: 'ตำแหน่ง', value: d.place),
                 _SummaryRow(

@@ -19,22 +19,23 @@ create table if not exists public.complaints (
 );
 create index if not exists complaints_created_idx on public.complaints (created_at desc);
 
--- ประชาชนไม่ต้องล็อกอิน: ส่งเรื่องผ่านฟังก์ชันนี้เท่านั้น (ไม่เปิดให้อ่านรายการของคนอื่น)
+-- ประชาชนไม่ต้องล็อกอิน: ส่งเรื่องผ่านฟังก์ชันนี้เท่านั้น
+-- (ไม่เปิดให้อ่านรายการของคนอื่น เพราะมีเลขบัตรประชาชนและเบอร์โทร)
 alter table public.complaints enable row level security;
 revoke all on public.complaints from anon;
 
-create or replace function public.submit_complaint(
-  p_type text,
-  p_detail text,
-  p_route text,
-  p_place text,
-  p_lat double precision,
-  p_lng double precision,
-  p_phone text,
-  p_photos text[] default '{}',
-  p_channel text default 'citizen_app',
-  p_reporter text default null
-)
+alter table public.complaints
+  add column if not exists citizen_id    text,     -- เลขบัตรประจำตัวประชาชน
+  add column if not exists line_id       text,
+  add column if not exists email         text,
+  add column if not exists address       text,     -- ที่อยู่ผู้แจ้ง
+  add column if not exists village_name  text,     -- หมู่บ้าน
+  add column if not exists village_no    text,     -- หมู่ที่
+  add column if not exists site_address  text,     -- ที่อยู่ของสถานที่ใช้บริการจัดเก็บขยะ หรือจุดสังเกต
+  add column if not exists wants_service boolean not null default false;  -- ขอใช้บริการจัดเก็บขยะ (ชำระค่าธรรมเนียม)
+
+-- ส่งเรื่องเป็น JSON ก้อนเดียว เพิ่มช่องในฟอร์มได้โดยไม่ต้องเปลี่ยนรูปแบบฟังก์ชัน
+create or replace function public.submit_report(p jsonb)
 returns json
 language plpgsql
 security definer
@@ -42,20 +43,36 @@ set search_path = public
 as $$
 declare
   r public.complaints;
+  t text := nullif(trim(p->>'reporter'), '');
+  cid text := regexp_replace(coalesce(p->>'citizen_id', ''), '\D', '', 'g');
+  ph text := nullif(trim(p->>'phone'), '');
 begin
-  if coalesce(array_length(p_photos, 1), 0) > 3 then
-    raise exception 'แนบรูปได้ไม่เกิน 3 รูป';
-  end if;
-  insert into public.complaints (type, detail, route_code, place, lat, lng, phone, photos, channel, reporter)
-  values (p_type, nullif(trim(p_detail), ''), p_route, p_place, p_lat, p_lng,
-          nullif(trim(p_phone), ''), coalesce(p_photos, '{}'), p_channel, nullif(trim(p_reporter), ''))
+  if t is null then raise exception 'กรอกชื่อ-นามสกุล'; end if;
+  if length(cid) <> 13 then raise exception 'เลขบัตรประจำตัวประชาชนต้องมี 13 หลัก'; end if;
+  if ph is null then raise exception 'กรอกเบอร์โทรศัพท์'; end if;
+  if jsonb_array_length(coalesce(p->'photos', '[]'::jsonb)) > 3 then raise exception 'แนบรูปได้ไม่เกิน 3 รูป'; end if;
+
+  insert into public.complaints (
+    type, detail, route_code, place, lat, lng, photos, channel,
+    reporter, citizen_id, phone, line_id, email, address,
+    village_name, village_no, site_address, wants_service
+  ) values (
+    p->>'type', nullif(trim(p->>'detail'), ''), p->>'route', p->>'place',
+    (p->>'lat')::double precision, (p->>'lng')::double precision,
+    coalesce(array(select jsonb_array_elements_text(p->'photos')), '{}'),
+    coalesce(p->>'channel', 'citizen_app'),
+    t, cid, ph,
+    nullif(trim(p->>'line_id'), ''), nullif(trim(p->>'email'), ''), nullif(trim(p->>'address'), ''),
+    nullif(trim(p->>'village_name'), ''), nullif(trim(p->>'village_no'), ''),
+    nullif(trim(p->>'site_address'), ''), coalesce((p->>'wants_service')::boolean, false)
+  )
   returning * into r;
   return json_build_object('id', r.id, 'case_no', r.case_no, 'created_at', r.created_at);
 end;
 $$;
 
-revoke all on function public.submit_complaint(text, text, text, text, double precision, double precision, text, text[], text, text) from public;
-grant execute on function public.submit_complaint(text, text, text, text, double precision, double precision, text, text[], text, text) to anon, authenticated;
+revoke all on function public.submit_report(jsonb) from public;
+grant execute on function public.submit_report(jsonb) to anon, authenticated;
 
 -- ที่เก็บรูปแนบ: อัปโหลดได้อย่างเดียว (ไม่เปิดให้ดูรายการไฟล์)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

@@ -34,4 +34,10 @@ class AppPrefs {
   /// วันเก็บ (เส้นทาง) ที่ประชาชนเลือกดู เช่น 'Day2'
   String? get citizenRoute => _p.getString('citizen_route');
   Future<void> setCitizenRoute(String code) => _p.setString('citizen_route', code);
+
+  /// ข้อมูลผู้แจ้งที่กรอกครั้งก่อน (ไม่เก็บเลขบัตรประชาชนไว้ในเครื่อง)
+  String? reporterField(String key) => _p.getString('reporter_$key');
+  Future<void> setReporterField(String key, String value) => value.isEmpty
+      ? _p.remove('reporter_$key').then((_) {})
+      : _p.setString('reporter_$key', value).then((_) {});
 }

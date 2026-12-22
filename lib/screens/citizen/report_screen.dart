@@ -4,6 +4,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../app.dart';
+import '../../data/app_prefs.dart';
 import '../../data/complaint_repository.dart';
 import '../../data/models.dart';
 import '../../theme/app_colors.dart';
@@ -30,8 +31,33 @@ class _ReportScreenState extends State<ReportScreen> {
   static const maxPhotos = 3;
   static const fallbackCenter = LatLng(19.8466, 99.2117); // อบต.แม่คะ
 
-  final _detail = TextEditingController();
+  // ข้อมูลผู้แจ้ง
+  final _name = TextEditingController();
+  final _citizenId = TextEditingController();
   final _phone = TextEditingController();
+  final _line = TextEditingController();
+  final _email = TextEditingController();
+  final _address = TextEditingController();
+  // รายละเอียดปัญหา
+  final _detail = TextEditingController();
+  // รายละเอียดสถานที่จัดเก็บขยะ
+  final _villageName = TextEditingController();
+  final _villageNo = TextEditingController();
+  final _siteAddress = TextEditingController();
+  bool _wantsService = false;
+
+  /// ช่องที่จำค่าไว้ในเครื่องสำหรับการแจ้งครั้งถัดไป (ไม่รวมเลขบัตรประชาชน)
+  late final Map<String, TextEditingController> _remembered = {
+    'name': _name,
+    'phone': _phone,
+    'line': _line,
+    'email': _email,
+    'address': _address,
+    'village_name': _villageName,
+    'village_no': _villageNo,
+  };
+
+  bool _showErrors = false;
   ComplaintType? _type;
   final List<ComplaintPhoto> _photos = [];
   LatLng? _position;
@@ -42,15 +68,49 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   void initState() {
     super.initState();
+    for (final e in _remembered.entries) {
+      e.value.text = AppPrefs.instance.reporterField(e.key) ?? '';
+    }
     _locate();
   }
 
   @override
   void dispose() {
-    _detail.dispose();
-    _phone.dispose();
+    for (final c in [
+      _name, _citizenId, _phone, _line, _email, _address,
+      _detail, _villageName, _villageNo, _siteAddress,
+    ]) {
+      c.dispose();
+    }
     super.dispose();
   }
+
+  String get _cidDigits => _citizenId.text.replaceAll(RegExp(r'\D'), '');
+  String get _phoneDigits => _phone.text.replaceAll(RegExp(r'\D'), '');
+
+  String? get _nameError => _name.text.trim().isEmpty ? 'กรอกชื่อ-นามสกุล' : null;
+  String? get _cidError {
+    final d = _cidDigits;
+    if (d.isEmpty) return 'กรอกเลขบัตรประจำตัวประชาชน';
+    if (d.length != 13) return 'ต้องมี 13 หลัก (ตอนนี้ ${d.length} หลัก)';
+    if (!isValidThaiCitizenId(d)) return 'เลขบัตรไม่ถูกต้อง ตรวจสอบอีกครั้ง';
+    return null;
+  }
+
+  String? get _phoneError {
+    final d = _phoneDigits;
+    if (d.isEmpty) return 'กรอกเบอร์โทรศัพท์';
+    if (d.length < 9 || d.length > 10 || !d.startsWith('0')) return 'เบอร์โทรไม่ถูกต้อง';
+    return null;
+  }
+
+  String? get _emailError {
+    final e = _email.text.trim();
+    if (e.isEmpty) return null;
+    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e) ? null : 'รูปแบบอีเมลไม่ถูกต้อง';
+  }
+
+  String? _opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
   Future<void> _locate() async {
     setState(() => _locating = true);
@@ -137,6 +197,10 @@ class _ReportScreenState extends State<ReportScreen> {
     return LatLng(lat, lng);
   }
 
+  void _revalidate(String _) {
+    if (_showErrors) setState(() {});
+  }
+
   void _snack(String m) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -146,6 +210,11 @@ class _ReportScreenState extends State<ReportScreen> {
   Future<void> _submit() async {
     final type = _type;
     final pos = _position;
+    final firstError = _nameError ?? _cidError ?? _phoneError ?? _emailError;
+    if (firstError != null) {
+      setState(() => _showErrors = true);
+      return _snack('ตรวจข้อมูลผู้แจ้ง: $firstError');
+    }
     if (type == null) return _snack('เลือกประเภทปัญหาก่อน');
     if (pos == null) return _snack('ปักตำแหน่งที่เกิดปัญหาก่อน');
     if (_detail.text.trim().isEmpty && _photos.isEmpty) {
@@ -154,14 +223,30 @@ class _ReportScreenState extends State<ReportScreen> {
     setState(() => _sending = true);
     try {
       final receipt = await AppServices.instance.complaints.submit(ComplaintDraft(
+        reporter: Reporter(
+          name: _name.text.trim(),
+          citizenId: _cidDigits,
+          phone: _phone.text.trim(),
+          lineId: _opt(_line),
+          email: _opt(_email),
+          address: _opt(_address),
+        ),
+        site: CollectionSite(
+          wantsService: _wantsService,
+          villageName: _opt(_villageName),
+          villageNo: _opt(_villageNo),
+          address: _opt(_siteAddress),
+        ),
         type: type,
         detail: _detail.text.trim(),
         position: pos,
         place: _place(pos),
         routeCode: widget.route?.day.code,
-        phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
         photos: List.of(_photos),
       ));
+      for (final e in _remembered.entries) {
+        await AppPrefs.instance.setReporterField(e.key, e.value.text.trim());
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => ReportSuccessScreen(receipt: receipt, route: widget.route),
@@ -183,10 +268,73 @@ class _ReportScreenState extends State<ReportScreen> {
       appBar: const AppTopBar(title: 'แจ้งปัญหาขยะ', showBack: true),
       body: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Label('ประเภทปัญหา'),
+            const _Section('ข้อมูลผู้แจ้ง'),
+            const _Label('ชื่อ-นามสกุล', required: true),
+            _Field(
+              key: const Key('name-field'),
+              controller: _name,
+              hint: 'ชื่อ นามสกุล',
+              errorText: _showErrors ? _nameError : null,
+              onChanged: _revalidate,
+            ),
+            const SizedBox(height: 16),
+            const _Label('เลขบัตรประจำตัวประชาชน', required: true),
+            _Field(
+              key: const Key('citizen-id-field'),
+              controller: _citizenId,
+              hint: 'เลข 13 หลัก',
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(13),
+              ],
+              errorText: _showErrors ? _cidError : null,
+              onChanged: _revalidate,
+            ),
+            const SizedBox(height: 16),
+            const _Label('เบอร์โทรศัพท์', required: true),
+            _Field(
+              key: const Key('phone-field'),
+              controller: _phone,
+              hint: '08x-xxx-xxxx',
+              keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9\- ]')),
+                LengthLimitingTextInputFormatter(12),
+              ],
+              errorText: _showErrors ? _phoneError : null,
+              onChanged: _revalidate,
+            ),
+            const SizedBox(height: 16),
+            const _Label('ID Line'),
+            _Field(key: const Key('line-field'), controller: _line, hint: 'ไม่บังคับ'),
+            const SizedBox(height: 16),
+            const _Label('Email'),
+            _Field(
+              key: const Key('email-field'),
+              controller: _email,
+              hint: 'ไม่บังคับ',
+              keyboardType: TextInputType.emailAddress,
+              errorText: _showErrors ? _emailError : null,
+              onChanged: _revalidate,
+            ),
+            const SizedBox(height: 16),
+            const _Label('ที่อยู่'),
+            _Field(
+              key: const Key('address-field'),
+              controller: _address,
+              hint: 'บ้านเลขที่ ถนน ตำบล',
+              minLines: 2,
+              maxLines: 3,
+            ),
+            const SizedBox(height: 28),
+            const _Section('รายละเอียดปัญหา'),
+            const _Label('ประเภทปัญหา', required: true),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -232,8 +380,38 @@ class _ReportScreenState extends State<ReportScreen> {
                 if (_photos.length < maxPhotos) _UploadTile(onTap: _addPhoto),
               ],
             ),
-            const SizedBox(height: 20),
-            const _Label('ตำแหน่ง'),
+            const SizedBox(height: 28),
+            const _Section('รายละเอียดสถานที่จัดเก็บขยะ'),
+            _ServiceCheck(
+              value: _wantsService,
+              onChanged: (v) => setState(() => _wantsService = v),
+            ),
+            const SizedBox(height: 16),
+            const _Label('หมู่บ้าน'),
+            _Field(key: const Key('village-name-field'), controller: _villageName, hint: 'ชื่อหมู่บ้าน'),
+            const SizedBox(height: 16),
+            const _Label('หมู่ที่'),
+            _Field(
+              key: const Key('village-no-field'),
+              controller: _villageNo,
+              hint: 'เช่น 6',
+              keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(2),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const _Label('ที่อยู่ของสถานที่ใช้บริการจัดเก็บขยะ หรือ จุดสังเกต'),
+            _Field(
+              key: const Key('site-address-field'),
+              controller: _siteAddress,
+              hint: 'เช่น หน้าร้านค้า ข้างศาลาหมู่บ้าน',
+              minLines: 2,
+              maxLines: 3,
+            ),
+            const SizedBox(height: 16),
+            const _Label('ตำแหน่ง', required: true),
             _MiniMap(
               position: _position,
               locating: _locating,
@@ -244,19 +422,8 @@ class _ReportScreenState extends State<ReportScreen> {
               const SizedBox(height: 6),
               Text(_place(_position!), style: AppText.caption.copyWith(color: c.textSecondary)),
             ],
-            const SizedBox(height: 20),
-            const _Label('เบอร์ติดต่อกลับ (ไม่บังคับ)'),
-            _Field(
-              key: const Key('phone-field'),
-              controller: _phone,
-              hint: '08x-xxx-xxxx',
-              keyboardType: TextInputType.phone,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9\- ]')),
-                LengthLimitingTextInputFormatter(12),
-              ],
-            ),
           ],
+          ),
         ),
       ),
       bottomNavigationBar: BottomActionBar(
@@ -266,15 +433,90 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text);
+class _Section extends StatelessWidget {
+  const _Section(this.text);
   final String text;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: AppText.label.copyWith(color: context.colors.textPrimary)),
-      );
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: c.borderDefault))),
+      child: Text(text, style: AppText.headline.copyWith(color: c.textPrimary)),
+    );
+  }
+}
+
+class _Label extends StatelessWidget {
+  const _Label(this.text, {this.required = false});
+  final String text;
+  final bool required;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text.rich(
+        TextSpan(children: [
+          TextSpan(text: text),
+          if (required) TextSpan(text: ' *', style: TextStyle(color: c.statusFailed)),
+        ]),
+        style: AppText.label.copyWith(color: c.textPrimary),
+      ),
+    );
+  }
+}
+
+/// ขอใช้บริการจัดเก็บขยะมูลฝอย (ข้อความตามแบบฟอร์มของ อบต.)
+class _ServiceCheck extends StatelessWidget {
+  const _ServiceCheck({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Material(
+      color: value ? c.tintAccent : c.bgSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: value ? c.accentPrimary : c.borderDefault),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('service-check'),
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 8, 14, 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(
+                value: value,
+                onChanged: (v) => onChanged(v ?? false),
+                activeColor: c.accentPrimary,
+                side: BorderSide(color: c.textSecondary, width: 1.5),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                    'ข้าพเจ้ามีความประสงค์ขอใช้บริการจัดเก็บขยะมูลฝอย '
+                    'โดยจะชำระค่าธรรมเนียมบริการจัดเก็บขยะมูลฝอย',
+                    style: AppText.body.copyWith(color: c.textPrimary),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _TypeChip extends StatelessWidget {
@@ -316,8 +558,12 @@ class _Field extends StatelessWidget {
     this.maxLines = 1,
     this.keyboardType,
     this.inputFormatters,
+    this.errorText,
+    this.onChanged,
   });
 
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
   final TextEditingController controller;
   final String hint;
   final int minLines;
@@ -338,6 +584,7 @@ class _Field extends StatelessWidget {
       maxLines: maxLines,
       keyboardType: keyboardType,
       inputFormatters: inputFormatters,
+      onChanged: onChanged,
       style: AppText.body.copyWith(color: c.textPrimary),
       cursorColor: c.accentPrimary,
       decoration: InputDecoration(
@@ -348,6 +595,10 @@ class _Field extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         enabledBorder: border(c.borderDefault),
         focusedBorder: border(c.accentPrimary, 2),
+        errorText: errorText,
+        errorStyle: AppText.caption.copyWith(color: c.statusFailed),
+        errorBorder: border(c.statusFailed),
+        focusedErrorBorder: border(c.statusFailed, 2),
       ),
     );
   }

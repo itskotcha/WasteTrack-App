@@ -24,24 +24,76 @@ class ComplaintPhoto {
   final String extension;
 }
 
+/// ข้อมูลผู้แจ้ง (ตามแบบฟอร์มแจ้งจัดเก็บขยะมูลฝอยของ อบต.)
+class Reporter {
+  const Reporter({
+    required this.name,
+    required this.citizenId,
+    required this.phone,
+    this.lineId,
+    this.email,
+    this.address,
+  });
+
+  final String name;
+
+  /// เลขบัตรประจำตัวประชาชน 13 หลัก (ตัวเลขล้วน)
+  final String citizenId;
+  final String phone;
+  final String? lineId;
+  final String? email;
+  final String? address;
+
+  /// แสดงบนใบรับเรื่องแบบปิดบางส่วน เช่น "x-xxxx-xxxxx-12-3"
+  String get maskedCitizenId => citizenId.length == 13
+      ? 'x-xxxx-xxxxx-${citizenId.substring(10, 12)}-${citizenId[12]}'
+      : '-';
+}
+
+/// รายละเอียดสถานที่จัดเก็บขยะ
+class CollectionSite {
+  const CollectionSite({this.wantsService = false, this.villageName, this.villageNo, this.address});
+
+  /// ขอใช้บริการจัดเก็บขยะมูลฝอย โดยชำระค่าธรรมเนียม
+  final bool wantsService;
+  final String? villageName;
+  final String? villageNo;
+
+  /// ที่อยู่ของสถานที่ใช้บริการจัดเก็บขยะ หรือจุดสังเกต
+  final String? address;
+}
+
+/// ตรวจเลขบัตรประชาชนไทย (13 หลัก + หลักตรวจสอบ)
+bool isValidThaiCitizenId(String digits) {
+  if (!RegExp(r'^\d{13}$').hasMatch(digits)) return false;
+  var sum = 0;
+  for (var i = 0; i < 12; i++) {
+    sum += int.parse(digits[i]) * (13 - i);
+  }
+  return (11 - sum % 11) % 10 == int.parse(digits[12]);
+}
+
 /// ข้อมูลที่ประชาชนกรอกในหน้าแจ้งปัญหา (P2)
 class ComplaintDraft {
   const ComplaintDraft({
+    required this.reporter,
     required this.type,
     required this.detail,
     required this.position,
     required this.place,
+    this.site = const CollectionSite(),
     this.routeCode,
-    this.phone,
     this.photos = const [],
   });
+
+  final Reporter reporter;
+  final CollectionSite site;
 
   final ComplaintType type;
   final String detail;
   final LatLng position;
   final String place;
   final String? routeCode;
-  final String? phone;
   final List<ComplaintPhoto> photos;
 }
 
@@ -80,17 +132,27 @@ class SupabaseComplaintRepository implements ComplaintRepository {
       paths.add(path);
     }
 
-    final res = await client.rpc('submit_complaint', params: {
-      'p_type': d.type.value,
-      'p_detail': d.detail,
-      'p_route': d.routeCode,
-      'p_place': d.place,
-      'p_lat': d.position.latitude,
-      'p_lng': d.position.longitude,
-      'p_phone': d.phone,
-      'p_photos': paths,
-      'p_channel': 'citizen_app',
-      'p_reporter': null,
+    final res = await client.rpc('submit_report', params: {
+      'p': {
+        'type': d.type.value,
+        'detail': d.detail,
+        'route': d.routeCode,
+        'place': d.place,
+        'lat': d.position.latitude,
+        'lng': d.position.longitude,
+        'photos': paths,
+        'channel': 'citizen_app',
+        'reporter': d.reporter.name,
+        'citizen_id': d.reporter.citizenId,
+        'phone': d.reporter.phone,
+        'line_id': d.reporter.lineId,
+        'email': d.reporter.email,
+        'address': d.reporter.address,
+        'wants_service': d.site.wantsService,
+        'village_name': d.site.villageName,
+        'village_no': d.site.villageNo,
+        'site_address': d.site.address,
+      },
     });
     final j = Map<String, dynamic>.from(res as Map);
     return ComplaintReceipt(
