@@ -6,6 +6,7 @@ class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.bgCanvas,
     required this.bgSurface,
+    required this.bgSurfaceRaised,
     required this.bgSubtle,
     required this.borderDefault,
     required this.textPrimary,
@@ -20,6 +21,9 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.statusTruck,
     required this.statusRequest,
     required this.tintAccent,
+    required this.tintCollected,
+    required this.tintFailed,
+    required this.tintAlert,
     required this.tintTruck,
     required this.tintSkipped,
     required this.overlaySurface,
@@ -27,6 +31,7 @@ class AppColors extends ThemeExtension<AppColors> {
 
   final Color bgCanvas;
   final Color bgSurface;
+  final Color bgSurfaceRaised;
   final Color bgSubtle;
   final Color borderDefault;
   final Color textPrimary;
@@ -41,6 +46,9 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color statusTruck;
   final Color statusRequest;
   final Color tintAccent;
+  final Color tintCollected;
+  final Color tintFailed;
+  final Color tintAlert;
   final Color tintTruck;
   final Color tintSkipped;
   final Color overlaySurface;
@@ -48,6 +56,7 @@ class AppColors extends ThemeExtension<AppColors> {
   static const dark = AppColors(
     bgCanvas: Color(0xFF0F120F),
     bgSurface: Color(0xFF171B17),
+    bgSurfaceRaised: Color(0xFF242A24),
     bgSubtle: Color(0xFF242A24),
     borderDefault: Color(0xFF3A4139),
     textPrimary: Color(0xFFFFFFFF),
@@ -58,10 +67,13 @@ class AppColors extends ThemeExtension<AppColors> {
     statusCollected: Color(0xFF22A55A),
     statusSkipped: Color(0xFFF59E0B),
     statusFailed: Color(0xFFEF4444),
-    statusAlert: Color(0xFFEAB308),
+    statusAlert: Color(0xFFFACC15),
     statusTruck: Color(0xFF3B82F6),
     statusRequest: Color(0xFF8B5CF6),
     tintAccent: Color(0x2E22A55A),
+    tintCollected: Color(0x3322A55A),
+    tintFailed: Color(0x33EF4444),
+    tintAlert: Color(0x29FACC15),
     tintTruck: Color(0x333B82F6),
     tintSkipped: Color(0x29F59E0B),
     overlaySurface: Color(0xF0171B17),
@@ -70,6 +82,7 @@ class AppColors extends ThemeExtension<AppColors> {
   static const light = AppColors(
     bgCanvas: Color(0xFFF4F6F3),
     bgSurface: Color(0xFFFFFFFF),
+    bgSurfaceRaised: Color(0xFFE6E9E4),
     bgSubtle: Color(0xFFE6E9E4),
     borderDefault: Color(0xFFD2D7CF),
     textPrimary: Color(0xFF0F120F),
@@ -84,6 +97,9 @@ class AppColors extends ThemeExtension<AppColors> {
     statusTruck: Color(0xFF2563EB),
     statusRequest: Color(0xFF7C3AED),
     tintAccent: Color(0x1F1B7F45),
+    tintCollected: Color(0x1F1B7F45),
+    tintFailed: Color(0x1FDC2626),
+    tintAlert: Color(0x24CA8A04),
     tintTruck: Color(0x1F2563EB),
     tintSkipped: Color(0x1FB45309),
     overlaySurface: Color(0xF0FFFFFF),
@@ -99,6 +115,7 @@ class AppColors extends ThemeExtension<AppColors> {
     return AppColors(
       bgCanvas: l(bgCanvas, other.bgCanvas),
       bgSurface: l(bgSurface, other.bgSurface),
+      bgSurfaceRaised: l(bgSurfaceRaised, other.bgSurfaceRaised),
       bgSubtle: l(bgSubtle, other.bgSubtle),
       borderDefault: l(borderDefault, other.borderDefault),
       textPrimary: l(textPrimary, other.textPrimary),
@@ -113,6 +130,9 @@ class AppColors extends ThemeExtension<AppColors> {
       statusTruck: l(statusTruck, other.statusTruck),
       statusRequest: l(statusRequest, other.statusRequest),
       tintAccent: l(tintAccent, other.tintAccent),
+      tintCollected: l(tintCollected, other.tintCollected),
+      tintFailed: l(tintFailed, other.tintFailed),
+      tintAlert: l(tintAlert, other.tintAlert),
       tintTruck: l(tintTruck, other.tintTruck),
       tintSkipped: l(tintSkipped, other.tintSkipped),
       overlaySurface: l(overlaySurface, other.overlaySurface),

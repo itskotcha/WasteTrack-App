@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app.dart';
+import '../../data/app_prefs.dart';
+
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_icon.dart';
@@ -16,6 +19,15 @@ class RoleSelectScreen extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => PlaceholderScreen(title: title, description: description),
       ),
+    );
+  }
+
+  /// จำบทบาทที่เลือก แล้วเปิดหน้าหลักของบทบาทนั้นแทนหน้าแรก
+  Future<void> _choose(BuildContext context, AppRole role) async {
+    await AppPrefs.instance.setRole(role);
+    if (!context.mounted) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => homeForRole(role)),
     );
   }
 
@@ -49,8 +61,7 @@ class RoleSelectScreen extends StatelessWidget {
                 iconBackground: c.tintAccent,
                 title: 'ประชาชน',
                 subtitle: 'ดูรถขยะ ดูจุดเก็บ และแจ้งปัญหาขยะ · ไม่ต้องล็อกอิน',
-                onTap: () => _open(context, 'ประชาชน',
-                    'หน้าดูรถขยะ ดูจุดเก็บ และแจ้งปัญหาขยะ'),
+                onTap: () => _choose(context, AppRole.citizen),
               ),
               const SizedBox(height: 14),
               RoleCard(

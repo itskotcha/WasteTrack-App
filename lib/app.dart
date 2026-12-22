@@ -1,9 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/app_prefs.dart';
+import 'data/citizen_repository.dart';
+import 'screens/citizen/citizen_home_screen.dart';
 import 'screens/entry/role_select_screen.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+
+/// ที่เก็บข้อมูลที่ใช้ทั้งแอป (เปลี่ยนเป็นของปลอมได้ตอนเทสต์)
+class AppServices {
+  AppServices({CitizenRepository? citizen, this.showMap = true})
+      : citizen = citizen ?? SupabaseCitizenRepository();
+
+  final CitizenRepository citizen;
+  final bool showMap;
+
+  static late AppServices instance;
+}
 
 class WasteTrackApp extends StatelessWidget {
   const WasteTrackApp({super.key, required this.themeController});
@@ -29,10 +43,19 @@ class WasteTrackApp extends StatelessWidget {
                   .copyWith(statusBarColor: Colors.transparent),
               child: child!,
             ),
-            home: const RoleSelectScreen(),
+            home: homeForRole(AppPrefs.instance.role),
           );
         },
       ),
     );
   }
 }
+
+/// หน้าเริ่มต้นตามบทบาทที่จำไว้ (ยังไม่เคยเลือก = หน้าแรก E1)
+Widget homeForRole(AppRole? role) => switch (role) {
+      AppRole.citizen => CitizenHomeScreen(
+          repository: AppServices.instance.citizen,
+          showMap: AppServices.instance.showMap,
+        ),
+      _ => const RoleSelectScreen(),
+    };

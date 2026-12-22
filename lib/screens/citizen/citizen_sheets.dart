@@ -1,0 +1,127 @@
+import 'package:flutter/material.dart';
+
+import '../../data/models.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/thai_format.dart';
+import '../../widgets/app_sheet.dart';
+import '../../widgets/map_parts.dart';
+
+/// OV7 · เลือกหมู่บ้าน — คืนค่าหมู่บ้านที่เลือก (หรือ null ถ้าปิด)
+Future<Village?> showVillagePicker(
+  BuildContext context, {
+  required List<Village> villages,
+  String? selectedMoo,
+  bool dismissible = true,
+}) {
+  return showAppSheet<Village>(
+    context,
+    title: 'เลือกหมู่บ้าน',
+    buttonLabel: dismissible ? 'ปิด' : null,
+    children: (ctx) {
+      final c = ctx.colors;
+      return [
+        for (var i = 0; i < villages.length; i++)
+          SheetRow(
+            key: ValueKey('village-${villages[i].moo}'),
+            divider: i > 0,
+            title: villages[i].label,
+            titleColor: villages[i].moo == selectedMoo ? c.accentPrimary : null,
+            subtitle: villages[i].moo == selectedMoo ? 'เลือกอยู่' : null,
+            onTap: () => Navigator.of(ctx).pop(villages[i]),
+          ),
+      ];
+    },
+  );
+}
+
+/// OV14 · ข้อมูลจุดถังขยะ (แตะหมุดบนแผนที่)
+Future<void> showBinInfoSheet(BuildContext context, BinPoint bin, Village village) {
+  return showAppSheet<void>(
+    context,
+    title: 'ข้อมูลจุดถังขยะ',
+    children: (ctx) {
+      final c = ctx.colors;
+      final color = binStatusColor(c, bin.status);
+      final at = bin.statusAt;
+      final when = at == null
+          ? null
+          : ThaiFormat.isToday(at)
+              ? 'วันนี้ ${ThaiFormat.time(at)}'
+              : ThaiFormat.dateTime(at);
+      final detail = switch (bin.status) {
+        BinStatus.pending => 'อยู่ในเส้นทางเก็บของหมู่บ้าน · รถยังไม่ถึงจุดนี้',
+        BinStatus.collected => 'รถเก็บเรียบร้อยแล้ว${when == null ? '' : ' · $when'}',
+        BinStatus.skipped => 'พนักงานกดข้ามจุดนี้${when == null ? '' : ' · $when'}',
+        BinStatus.failed => 'เก็บไม่ได้${when == null ? '' : ' · $when'} · แจ้งหัวหน้าฝ่ายแล้ว',
+      };
+      return [
+        SheetRow(
+          icon: 'pin',
+          iconColor: color,
+          divider: false,
+          title: 'สถานะ: ${bin.status.label}',
+          titleColor: color,
+          subtitle: detail,
+        ),
+        SheetRow(
+          icon: 'home',
+          iconColor: c.accentPrimary,
+          title: '${village.label} · จุดที่ ${bin.seq}',
+          subtitle: [
+            'รหัสจุด ${bin.code}',
+            if (bin.note != null && bin.note!.trim().isNotEmpty) bin.note!.trim(),
+          ].join(' · '),
+        ),
+      ];
+    },
+  );
+}
+
+/// สถานะการดึงข้อมูล (ปุ่มเมฆบนแถบบน)
+Future<void> showSyncSheet(
+  BuildContext context, {
+  required DateTime? lastOk,
+  required String? error,
+  required VoidCallback onRefresh,
+}) {
+  return showAppSheet<void>(
+    context,
+    title: 'สถานะการเชื่อมต่อ',
+    buttonLabel: 'ดึงข้อมูลตอนนี้',
+    onButton: () {
+      Navigator.of(context).pop();
+      onRefresh();
+    },
+    children: (ctx) {
+      final c = ctx.colors;
+      return [
+        if (error == null)
+          SheetRow(
+            icon: 'cloud_check',
+            iconColor: c.statusCollected,
+            divider: false,
+            title: lastOk == null ? 'กำลังเชื่อมต่อ…' : 'อัปเดตล่าสุด ${ThaiFormat.time(lastOk)}',
+            titleColor: c.statusCollected,
+            subtitle: 'ตำแหน่งรถและสถานะจุดเก็บดึงจากระบบทุก 30 วินาที',
+          )
+        else
+          SheetRow(
+            icon: 'cloud_off',
+            iconColor: c.statusFailed,
+            divider: false,
+            title: 'เชื่อมต่อระบบไม่ได้',
+            titleColor: c.statusFailed,
+            subtitle: error,
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            'ถ้าไม่มีสัญญาณ แอปจะลองใหม่ให้เองเมื่อกลับมาออนไลน์',
+            style: AppText.caption.copyWith(color: c.textSecondary),
+          ),
+        ),
+      ];
+    },
+  );
+}
