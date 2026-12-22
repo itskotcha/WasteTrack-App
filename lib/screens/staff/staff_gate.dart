@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app.dart';
 import '../../data/auth_repository.dart';
 import '../../theme/app_colors.dart';
+import '../supervisor/supervisor_shell.dart';
 import 'staff_home_screen.dart';
 import 'staff_login_screen.dart';
 
@@ -35,4 +36,5 @@ class _StaffGateState extends State<StaffGate> {
 }
 
 /// หน้าหลักตามหน้าที่ของบัญชี
-Widget staffHomeFor(StaffAccount a) => StaffHomeScreen(account: a);
+Widget staffHomeFor(StaffAccount a) =>
+    a.role == StaffRole.supervisor || a.isAdmin ? SupervisorShell(account: a) : StaffHomeScreen(account: a);

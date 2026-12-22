@@ -90,7 +90,12 @@ class MapPinMarker extends StatelessWidget {
 
 /// ป้ายตำแหน่งรถ: จุดสีฟ้าในกรอบมน พร้อมข้อความ "รถขยะ"
 class TruckMarker extends StatelessWidget {
-  const TruckMarker({super.key});
+  const TruckMarker({super.key, this.label = 'รถขยะ', this.live = true});
+
+  final String label;
+
+  /// false = ขาดสัญญาณ (สีเทา)
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +105,7 @@ class TruckMarker extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.bgSurface,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: c.statusTruck, width: 2),
+        border: Border.all(color: live ? c.statusTruck : c.borderDefault, width: 2),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -108,10 +113,13 @@ class TruckMarker extends StatelessWidget {
           Container(
             width: 10,
             height: 10,
-            decoration: BoxDecoration(color: c.statusTruck, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: live ? c.statusTruck : c.textSecondary,
+              shape: BoxShape.circle,
+            ),
           ),
           const SizedBox(width: 5),
-          Text('รถขยะ', style: AppText.caption.copyWith(color: c.textPrimary, height: 1.2)),
+          Text(label, style: AppText.caption.copyWith(color: c.textPrimary, height: 1.2)),
         ],
       ),
     );

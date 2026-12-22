@@ -5,6 +5,18 @@ class ThaiFormat {
     'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.',
   ];
 
+  static const _weekdays = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
+
+  /// "ศุกร์ 27 พ.ย. 2569"
+  static String weekdayDate(DateTime t) => '${_weekdays[t.weekday - 1]} ${date(t)}';
+
+  /// "5 นาที", "3 ชม.", "2 วัน"
+  static String duration(Duration d) {
+    if (d.inDays >= 1) return '${d.inDays} วัน';
+    if (d.inHours >= 1) return '${d.inHours} ชม.';
+    return '${d.inMinutes < 1 ? 1 : d.inMinutes} นาที';
+  }
+
   static String _pad2(int v) => v.toString().padLeft(2, '0');
 
   static String time(DateTime t) => '${_pad2(t.hour)}:${_pad2(t.minute)}';

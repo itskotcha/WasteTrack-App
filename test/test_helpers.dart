@@ -8,6 +8,7 @@ import 'package:wastetrack_app/data/auth_repository.dart';
 import 'package:wastetrack_app/data/citizen_repository.dart';
 import 'package:wastetrack_app/data/complaint_repository.dart';
 import 'package:wastetrack_app/data/device_services.dart';
+import 'package:wastetrack_app/data/supervisor_repository.dart';
 import 'package:wastetrack_app/data/models.dart';
 import 'package:wastetrack_app/theme/theme_controller.dart';
 
@@ -106,6 +107,48 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signOut() async => signedIn = null;
 }
 
+/// ภาพรวมวันนี้: 2 รอบ (Day1 กำลังเก็บ, Day2 ขาดสัญญาณ 10 นาที), คำขอค้าง 1, เรื่องแจ้งใหม่ 2
+class FakeSupervisorRepository implements SupervisorRepository {
+  @override
+  Future<SupervisorOverview> overview({DateTime? date}) async {
+    final now = DateTime.now();
+    return SupervisorOverview(
+      date: DateTime(now.year, now.month, now.day),
+      updatedAt: now,
+      rounds: [
+        RoundSummary(
+          id: 'r1',
+          routeCode: 'Day1',
+          routeName: 'วันที่ 1',
+          deviceId: 'abcdef123',
+          startedAt: now.subtract(const Duration(hours: 1)),
+          total: 200,
+          collected: 150,
+          lastSeen: now,
+          truck: TruckPosition(const LatLng(19.84, 99.21), now),
+        ),
+        RoundSummary(
+          id: 'r2',
+          routeCode: 'Day2',
+          routeName: 'วันที่ 2',
+          deviceId: '999999',
+          startedAt: now.subtract(const Duration(hours: 2)),
+          total: 100,
+          collected: 50,
+          failed: 3,
+          lastSeen: now.subtract(const Duration(minutes: 10)),
+        ),
+      ],
+      bins: const [],
+      failedTotal: 3,
+      topFailedReason: 'เข้าไม่ถึง',
+      pendingRequests: 1,
+      oldestRequestAt: now.subtract(const Duration(days: 2, hours: 1)),
+      newComplaints: 2,
+    );
+  }
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
@@ -120,6 +163,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     complaints: complaints,
     device: FakeDeviceServices(),
     auth: FakeAuthRepository(),
+    supervisor: FakeSupervisorRepository(),
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);

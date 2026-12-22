@@ -25,6 +25,21 @@ void main() {
     await tester.enterText(find.byKey(const Key('password-field')), 'pass1234');
     await tester.tap(find.byKey(const Key('login-button')));
     await tester.pumpAndSettle();
+    // S2 ภาพรวมวันนี้
+    expect(find.text('ภาพรวมวันนี้'), findsOneWidget);
+    expect(find.text('67%'), findsOneWidget); // 200/300
+    expect(find.text('200 / 300'), findsOneWidget);
+    expect(find.text('1 / 2'), findsOneWidget);
+    expect(find.text('1 คันขาดสัญญาณ'), findsOneWidget);
+    expect(find.text('ส่วนใหญ่: เข้าไม่ถึง'), findsOneWidget);
+    expect(find.text('เก่าสุด 2 วัน'), findsOneWidget);
+    expect(find.text('กำลังเก็บ'), findsOneWidget);
+    expect(find.text('ขาดสัญญาณ 10 นาที'), findsOneWidget);
+    expect(find.text('2'), findsWidgets); // ป้ายเรื่องแจ้งใหม่
+
+    // แท็บเพิ่มเติม: ชื่อบัญชีและป้ายผู้ดูแลระบบ
+    await tester.tap(find.byKey(const ValueKey('nav-4')));
+    await tester.pumpAndSettle();
     expect(find.text('กชพร วงศ์ใหญ่'), findsOneWidget);
     expect(find.byKey(const Key('admin-badge')), findsOneWidget);
     expect(AppPrefs.instance.role, AppRole.staff);

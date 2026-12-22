@@ -6,6 +6,7 @@ import 'data/auth_repository.dart';
 import 'data/citizen_repository.dart';
 import 'data/complaint_repository.dart';
 import 'data/device_services.dart';
+import 'data/supervisor_repository.dart';
 import 'screens/citizen/citizen_home_screen.dart';
 import 'screens/entry/role_select_screen.dart';
 import 'screens/staff/staff_gate.dart';
@@ -19,13 +20,16 @@ class AppServices {
     ComplaintRepository? complaints,
     DeviceServices? device,
     AuthRepository? auth,
+    SupervisorRepository? supervisor,
     this.showMap = true,
   })  : auth = auth ?? SupabaseAuthRepository(),
+        supervisor = supervisor ?? SupabaseSupervisorRepository(),
         citizen = citizen ?? SupabaseCitizenRepository(),
         complaints = complaints ?? SupabaseComplaintRepository(),
         device = device ?? RealDeviceServices();
 
   final AuthRepository auth;
+  final SupervisorRepository supervisor;
   final CitizenRepository citizen;
   final ComplaintRepository complaints;
   final DeviceServices device;
