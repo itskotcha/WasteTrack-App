@@ -15,8 +15,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "th.ac.rmutl.wastetrack_proto"
+        // แยกจากแอปต้นแบบ (th.ac.rmutl.wastetrack_proto) เพื่อให้ติดตั้งคู่กันในเครื่องได้
+        applicationId = "th.ac.rmutl.wastetrack"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
