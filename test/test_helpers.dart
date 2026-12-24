@@ -424,12 +424,26 @@ class FakeTruckRepository implements TruckRepository {
   /// โหลดข้อมูลเส้นทางไม่ได้ (จำลองไม่มีสัญญาณ)
   bool bundleOffline = false;
 
+  /// วันนี้เป็นวันหยุด (งดเก็บ) ตามตารางงาน
+  bool todayHoliday = false;
+
   @override
   Future<TruckBundle> downloadBundle() async {
     calls.add('bundle');
     if (bundleOffline) throw Exception('offline');
     final now = DateTime.now();
-    final day = DateTime(now.year, now.month, now.day);
+    String d(int offset) {
+      final t = DateTime(now.year, now.month, now.day).add(Duration(days: offset));
+      return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+    }
+
+    Map<String, dynamic> job(int offset, String route) => {
+          'day': d(offset),
+          'holiday': false,
+          'jobs': [
+            {'vehicle_key': 'v1', 'plate': '82-1234', 'route': route, 'override': false},
+          ],
+        };
     final json = {
       'vehicle': {'id': 'v1', 'plate': '82-1234'},
       'settings': {'gps_accept_m': 30},
@@ -437,27 +451,37 @@ class FakeTruckRepository implements TruckRepository {
         {
           'code': 'Day1',
           'name': 'วันที่ 1',
+          'villages': '1, 13, 10',
           'bins': [
             {'id': 'b1', 'code': 'D1-001', 'seq': 1, 'lat': 18.3, 'lng': 99.5},
             {'id': 'b2', 'code': 'D1-002', 'seq': 2, 'lat': 18.31, 'lng': 99.51, 'village_moo': '5'},
           ],
         },
-        {'code': 'Day2', 'name': 'วันที่ 2', 'bins': []},
+        {'code': 'Day2', 'name': 'วันที่ 2', 'villages': '6, 14, 9', 'bins': []},
+        {
+          'code': 'Day3',
+          'name': 'วันที่ 3',
+          'bins': [
+            {'id': 'b3', 'code': 'D3-001', 'seq': 1, 'lat': 18.2, 'lng': 99.4},
+          ],
+        },
+        {'code': 'TEST', 'name': 'ทดลอง', 'bins': []},
       ],
       'schedule': {
         'anchor': '2026-12-01',
-        'routes': ['Day1', 'Day2'],
+        'routes': ['Day1', 'Day2', 'Day3'],
         'start_time': '03:00',
         'days': [
-          {
-            'day': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
-            'holiday': false,
-            'jobs': [
-              {'vehicle_key': 'v1', 'plate': '82-1234', 'route': 'Day2', 'override': false},
-            ],
-          },
+          job(-2, 'Day1'),
+          job(-1, 'Day3'),
+          if (todayHoliday) {'day': d(0), 'holiday': true, 'holiday_name': 'วันหยุดทดสอบ', 'jobs': []} else job(0, 'Day2'),
+          job(1, 'Day3'),
+          job(2, 'Day1'),
         ],
       },
+      'progress': [
+        {'day': d(-2), 'route': 'Day1', 'total': 2, 'collected': 2, 'ended': true},
+      ],
     };
     await AppPrefs.instance.setTruckBundle(jsonEncode(json), now);
     return TruckBundle.fromJson(json, now);

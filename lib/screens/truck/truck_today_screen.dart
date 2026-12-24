@@ -1,0 +1,353 @@
+import 'package:flutter/material.dart';
+
+import '../../app.dart';
+import '../../data/truck_plan.dart';
+import '../../data/truck_repository.dart';
+import '../../theme/app_colors.dart';
+import '../../theme/app_theme.dart';
+import '../../utils/thai_format.dart';
+import '../../widgets/app_button.dart';
+import '../../widgets/app_icon.dart';
+import '../../widgets/app_menu_sheet.dart';
+import '../../widgets/app_top_bar.dart';
+import '../../widgets/placeholder_screen.dart';
+import 'truck_day_screen.dart';
+
+/// คำอธิบายเส้นทาง เช่น "หมู่ 1, 13, 10 · 206 จุด"
+String routeSummary(TruckRoute? r) {
+  if (r == null) return 'ไม่มีข้อมูลเส้นทางนี้ในเครื่อง';
+  final v = r.villages;
+  return '${v == null || v.isEmpty ? '' : 'หมู่ $v · '}${r.bins.length} จุด';
+}
+
+/// ชื่อเส้นทาง เช่น "วันที่ 5 · Day5"
+String routeTitle(TruckBundle b, String code) {
+  final r = b.route(code);
+  return r == null || r.name == code ? code : '${r.name} · $code';
+}
+
+/// เริ่มรอบเก็บ (M4 จะเพิ่มในขั้นถัดไป)
+void startRound(BuildContext context, TruckBundle b, TruckJob job, {bool trial = false}) {
+  Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => PlaceholderScreen(
+      title: trial ? 'เส้นทางทดลอง' : routeTitle(b, job.route),
+      description: 'แผนที่ระหว่างเก็บ (M4) จะเพิ่มในขั้นถัดไป',
+    ),
+  ));
+}
+
+/// M3 · งานวันนี้
+class TruckTodayScreen extends StatefulWidget {
+  const TruckTodayScreen({super.key, required this.plate, required this.bundle, this.now});
+
+  final String plate;
+  final TruckBundle bundle;
+
+  /// สำหรับเทสต์ (ไม่ใส่ = ตอนนี้)
+  final DateTime? now;
+
+  @override
+  State<TruckTodayScreen> createState() => _TruckTodayScreenState();
+}
+
+class _TruckTodayScreenState extends State<TruckTodayScreen> {
+  late TruckBundle _b = widget.bundle;
+
+  DateTime get _now => widget.now ?? DateTime.now();
+
+  Future<void> _refresh() async {
+    try {
+      final b = await AppServices.instance.truck.downloadBundle();
+      if (mounted) setState(() => _b = b);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('อัปเดตไม่ได้ ใช้ข้อมูลเดิมในเครื่อง')));
+    }
+  }
+
+  Future<void> _changeDay() async {
+    final started = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => TruckDayScreen(bundle: _b, now: widget.now)),
+    );
+    if (!mounted) return;
+    setState(() {});
+    final job = jobToday(_b, _now);
+    if (started == true && job != null) startRound(context, _b, job);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final now = _now;
+    final job = jobToday(_b, now);
+    final sched = scheduledOn(_b, now);
+    final progress = job == null ? null : progressFor(_b, job.makeupFor ?? dateOnly(now), job.route);
+    final trial = _b.routes.where((r) => r.code.toUpperCase() == 'TEST').firstOrNull;
+    final week = [
+      for (final d in scheduleFor(_b))
+        if (d.day.isAfter(dateOnly(now)) && d.day.difference(dateOnly(now)).inDays <= 6) d,
+    ];
+
+    final String title;
+    final String subtitle;
+    if (job != null) {
+      title = routeTitle(_b, job.route);
+      subtitle = '${routeSummary(_b.route(job.route))} · เริ่ม ${_b.schedule?.startTime ?? '03:00'}';
+    } else if (sched?.holiday ?? false) {
+      title = 'วันนี้งดเก็บ';
+      subtitle = sched!.holidayName ?? 'วันหยุดตามตารางงาน';
+    } else {
+      title = 'วันนี้ไม่มีรอบ';
+      subtitle = sched == null ? 'ไม่มีตารางงานของวันนี้ในเครื่อง' : 'ไม่มีงานของรถคันนี้ตามตาราง';
+    }
+
+    return Scaffold(
+      appBar: AppTopBar(
+        title: 'งานวันนี้',
+        actions: [TopBarButton(icon: 'more', tooltip: 'เมนู', onPressed: () => showAppMenuSheet(context))],
+      ),
+      body: RefreshIndicator(
+        color: c.accentPrimary,
+        onRefresh: _refresh,
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('${ThaiFormat.weekdayDate(now)} · รถ ${widget.plate}',
+                  key: const Key('today-caption'), style: AppText.label.copyWith(color: c.textSecondary)),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(16)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: c.tintAccent, borderRadius: BorderRadius.circular(12)),
+                          child: AppIcon(job == null ? 'calendar' : 'map', size: 24, color: c.accentPrimary),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title, key: const Key('today-job'),
+                                  style: AppText.title.copyWith(color: c.textPrimary)),
+                              Text(subtitle, style: AppText.body.copyWith(color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (job?.makeupFor != null) ...[
+                      const SizedBox(height: 12),
+                      _Notice(
+                        key: const Key('makeup-note'),
+                        text: 'ทำแทน ${ThaiFormat.shortDay(job!.makeupFor!)}'
+                            '${job.reason == null ? '' : ' · ${job.reason}'}',
+                      ),
+                    ] else if (job != null && sched?.route != job.route) ...[
+                      const SizedBox(height: 12),
+                      _Notice(text: 'เปลี่ยนจากตาราง${job.reason == null ? '' : ' · ${job.reason}'}'),
+                    ],
+                    if (progress != null) ...[
+                      const SizedBox(height: 14),
+                      _Progress(p: progress),
+                    ],
+                    const SizedBox(height: 16),
+                    if (job != null)
+                      AppButton(
+                        key: const Key('start-round'),
+                        label: progress == null ? 'เริ่มงาน' : progress.complete ? 'เก็บครบแล้ว · เปิดดู' : 'เก็บต่อ',
+                        onPressed: () => startRound(context, _b, job),
+                      )
+                    else
+                      AppButton(
+                        key: const Key('choose-makeup'),
+                        label: 'เลือกวันที่จะเก็บแทน',
+                        kind: ButtonStyleKind.secondary,
+                        onPressed: _changeDay,
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Material(
+                color: c.bgSurface,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const Key('change-day'),
+                  onTap: _changeDay,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    child: Row(
+                      children: [
+                        AppIcon('calendar', size: 20, color: c.textPrimary),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('เปลี่ยนวันปฏิบัติงาน', style: AppText.body.copyWith(color: c.textPrimary)),
+                              Text('กรณีวันหยุดราชการ ต้องมาทำแทนวันอื่น',
+                                  style: AppText.caption.copyWith(color: c.textSecondary)),
+                            ],
+                          ),
+                        ),
+                        Text('›', style: AppText.title.copyWith(color: c.textSecondary)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Text('ตารางสัปดาห์นี้', style: AppText.headline.copyWith(color: c.textPrimary)),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(16)),
+                child: week.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Text('ไม่มีตารางงานในเครื่อง ดึงหน้าลงเพื่ออัปเดต',
+                            style: AppText.caption.copyWith(color: c.textSecondary)),
+                      )
+                    : Column(
+                        children: [
+                          for (var i = 0; i < week.length; i++)
+                            Container(
+                              decoration: BoxDecoration(
+                                border: i == 0 ? null : Border(top: BorderSide(color: c.borderDefault)),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 56,
+                                    child: Text(ThaiFormat.shortDay(week[i].day).split(' ').take(2).join(' '),
+                                        style: AppText.label.copyWith(color: c.textSecondary)),
+                                  ),
+                                  Expanded(
+                                    child: week[i].holiday
+                                        ? Text('งดเก็บ${week[i].holidayName == null ? '' : ' · ${week[i].holidayName}'}',
+                                            style: AppText.body.copyWith(color: c.statusSkipped))
+                                        : week[i].route == null
+                                            ? Text('ไม่มีรอบ', style: AppText.body.copyWith(color: c.textSecondary))
+                                            : Column(
+                                                crossAxisAlignment: CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(routeTitle(_b, week[i].route!),
+                                                      style: AppText.body.copyWith(color: c.textPrimary)),
+                                                  Text(routeSummary(_b.route(week[i].route!)),
+                                                      style: AppText.caption.copyWith(color: c.textSecondary)),
+                                                ],
+                                              ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+              ),
+              if (trial != null) ...[
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InkWell(
+                    key: const Key('trial-route'),
+                    onTap: () => startRound(context, _b, TruckJob(route: trial.code), trial: true),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AppIcon('locate', size: 18, color: c.textSecondary),
+                          const SizedBox(width: 6),
+                          Text('เส้นทางทดลอง (ฝึกใช้ ไม่นับในรายงาน)',
+                              style: AppText.label.copyWith(color: c.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(color: c.tintSkipped, borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        children: [
+          AppIcon('calendar', size: 18, color: c.statusSkipped),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: AppText.label.copyWith(color: c.statusSkipped))),
+        ],
+      ),
+    );
+  }
+}
+
+int _flex(int v, int total) => (v * 1000 ~/ total).clamp(1, 1000);
+
+class _Progress extends StatelessWidget {
+  const _Progress({required this.p});
+  final DayProgress p;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final total = p.total == 0 ? 1 : p.total;
+    final rest = (p.total - p.done).clamp(0, p.total);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text('เก็บแล้ว', style: AppText.label.copyWith(color: c.textSecondary)),
+            const Spacer(),
+            Text('${p.collected} / ${p.total} จุด', key: const Key('today-progress'),
+                style: AppText.label.copyWith(color: c.textPrimary)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 8,
+            child: Row(
+              children: [
+                if (p.collected > 0) Expanded(flex: _flex(p.collected, total), child: Container(color: c.statusCollected)),
+                if (p.skipped > 0) Expanded(flex: _flex(p.skipped, total), child: Container(color: c.statusSkipped)),
+                if (p.failed > 0) Expanded(flex: _flex(p.failed, total), child: Container(color: c.statusFailed)),
+                if (rest > 0) Expanded(flex: _flex(rest, total), child: Container(color: c.bgSubtle)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

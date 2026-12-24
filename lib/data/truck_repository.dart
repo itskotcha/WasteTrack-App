@@ -74,6 +74,43 @@ class TruckRoute {
       );
 }
 
+/// ความคืบหน้าของรอบที่เก็บไปแล้ว (นับตามวันที่เป็นงาน ถ้าทำแทนวันอื่น makeupOn คือวันที่ทำจริง)
+class DayProgress {
+  const DayProgress({
+    required this.day,
+    required this.route,
+    required this.total,
+    this.collected = 0,
+    this.failed = 0,
+    this.skipped = 0,
+    this.ended = false,
+    this.makeupOn,
+  });
+
+  final DateTime day;
+  final String route;
+  final int total;
+  final int collected;
+  final int failed;
+  final int skipped;
+  final bool ended;
+  final DateTime? makeupOn;
+
+  int get done => collected + failed + skipped;
+  bool get complete => ended || (total > 0 && done >= total);
+
+  static DayProgress fromJson(Map<String, dynamic> j) => DayProgress(
+        day: DateTime.parse(j['day'] as String),
+        route: j['route'] as String,
+        total: (j['total'] as num?)?.toInt() ?? 0,
+        collected: (j['collected'] as num?)?.toInt() ?? 0,
+        failed: (j['failed'] as num?)?.toInt() ?? 0,
+        skipped: (j['skipped'] as num?)?.toInt() ?? 0,
+        ended: j['ended'] == true,
+        makeupOn: j['makeup_on'] == null ? null : DateTime.parse(j['makeup_on'] as String),
+      );
+}
+
 /// ข้อมูลที่รถเก็บไว้ในเครื่อง (ใช้ได้ตอนไม่มีสัญญาณ): ค่าตั้ง เส้นทาง จุด และตารางงาน 14 วัน
 class TruckBundle {
   const TruckBundle({
@@ -83,6 +120,7 @@ class TruckBundle {
     required this.routes,
     required this.schedule,
     required this.downloadedAt,
+    this.progress = const [],
   });
 
   final String vehicleId;
@@ -91,6 +129,14 @@ class TruckBundle {
   final List<TruckRoute> routes;
   final Schedule? schedule;
   final DateTime downloadedAt;
+  final List<DayProgress> progress;
+
+  TruckRoute? route(String code) {
+    for (final r in routes) {
+      if (r.code == code) return r;
+    }
+    return null;
+  }
 
   int get binCount => routes.fold(0, (n, r) => n + r.bins.length);
 
@@ -109,6 +155,9 @@ class TruckBundle {
       routes: [for (final r in (j['routes'] as List? ?? const [])) TruckRoute.fromJson(Map<String, dynamic>.from(r as Map))],
       schedule: sch == null ? null : Schedule.fromJson(Map<String, dynamic>.from(sch as Map)),
       downloadedAt: downloadedAt,
+      progress: [
+        for (final p in (j['progress'] as List? ?? const [])) DayProgress.fromJson(Map<String, dynamic>.from(p as Map)),
+      ],
     );
   }
 

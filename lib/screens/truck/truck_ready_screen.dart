@@ -10,7 +10,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
-import 'truck_home_screen.dart';
+import 'truck_today_screen.dart';
 
 /// แบตเตอรี่ต่ำกว่านี้ต้องเสียบชาร์จก่อนออกงาน
 const minBatteryPercent = 20;
@@ -204,7 +204,7 @@ class _TruckReadyScreenState extends State<TruckReadyScreen> with WidgetsBinding
     final b = _bundle;
     if (b == null) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => TruckHomeScreen(plate: widget.plate, bundle: b)),
+      MaterialPageRoute(builder: (_) => TruckTodayScreen(plate: widget.plate, bundle: b)),
     );
   }
 

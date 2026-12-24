@@ -7,6 +7,11 @@ class ThaiFormat {
 
   static const _weekdays = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
 
+  static const _weekdaysShort = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+
+  /// "ศ. 27 พ.ย." (ไม่มีปี)
+  static String shortDay(DateTime t) => '${_weekdaysShort[t.weekday - 1]} ${t.day} ${_months[t.month - 1]}';
+
   /// "ศุกร์ 27 พ.ย. 2569"
   static String weekdayDate(DateTime t) => '${_weekdays[t.weekday - 1]} ${date(t)}';
 

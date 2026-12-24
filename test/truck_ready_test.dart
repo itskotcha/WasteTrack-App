@@ -41,13 +41,13 @@ void main() {
     expect(find.text('รถ 82-1234'), findsOneWidget);
     expect(find.textContaining('ผ่านแล้ว 6 / 6'), findsOneWidget);
     expect(_inCheck('ความแม่น GPS', '±4 ม.'), findsOneWidget);
-    expect(_inCheck('ข้อมูลเส้นทางในเครื่อง', '2 เส้นทาง 2 จุด'), findsOneWidget);
+    expect(_inCheck('ข้อมูลเส้นทางในเครื่อง', '4 เส้นทาง 3 จุด'), findsOneWidget);
     expect(truck.calls, containsAll(['session', 'bundle']));
     expect(AppPrefs.instance.truckBundleJson, isNotNull);
 
     await _tapKey(tester, const Key('ready-go'));
     expect(find.byKey(const Key('today-job')), findsOneWidget);
-    expect(find.textContaining('งานวันนี้ Day2'), findsOneWidget);
+    expect(find.text('วันที่ 2 · Day2'), findsOneWidget);
   });
 
   testWidgets('M2: ไม่ผ่าน ปุ่มกดไม่ได้ และแก้ได้จากปุ่มในแถว', (tester) async {

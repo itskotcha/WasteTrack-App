@@ -1,0 +1,93 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:wastetrack_app/data/app_prefs.dart';
+import 'package:wastetrack_app/data/truck_plan.dart';
+
+import 'test_helpers.dart';
+
+const _paired = {'role': 'truck', 'truck_vehicle_id': 'v1', 'truck_plate': '82-1234'};
+
+Future<void> _tapKey(WidgetTester tester, Key key) async {
+  await tester.ensureVisible(find.byKey(key));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(key));
+  await tester.pumpAndSettle();
+}
+
+/// เปิดแอป → M2 ผ่านครบ → M3
+Future<FakeTruckRepository> _openToday(WidgetTester tester, {bool holiday = false}) async {
+  final truck = FakeTruckRepository()..todayHoliday = holiday;
+  await pumpWasteTrack(tester, prefs: _paired, truck: truck);
+  await _tapKey(tester, const Key('ready-go'));
+  return truck;
+}
+
+void main() {
+  testWidgets('M3: งานตามตาราง ตารางสัปดาห์ และเริ่มงาน', (tester) async {
+    await _openToday(tester);
+    expect(find.text('งานวันนี้'), findsOneWidget);
+    expect(find.text('วันที่ 2 · Day2'), findsOneWidget);
+    expect(find.textContaining('หมู่ 6, 14, 9 · 0 จุด · เริ่ม 03:00'), findsOneWidget);
+    expect(find.byKey(const Key('makeup-note')), findsNothing);
+    // ตารางวันถัดไป
+    expect(find.text('วันที่ 3 · Day3'), findsOneWidget);
+    expect(find.text('วันที่ 1 · Day1'), findsOneWidget);
+    expect(find.byKey(const Key('trial-route')), findsOneWidget);
+
+    await _tapKey(tester, const Key('start-round'));
+    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsOneWidget);
+  });
+
+  testWidgets('M13: วันหยุด เลือกเก็บแทนวันที่ยังไม่ได้เก็บ พร้อมเหตุผล', (tester) async {
+    await _openToday(tester, holiday: true);
+    expect(find.text('วันนี้งดเก็บ'), findsOneWidget);
+    expect(find.text('วันหยุดทดสอบ'), findsOneWidget);
+    expect(find.byKey(const Key('start-round')), findsNothing);
+
+    await _tapKey(tester, const Key('choose-makeup'));
+    expect(find.textContaining('ไม่มีรอบตามตาราง (วันหยุดทดสอบ)'), findsOneWidget);
+    // เลือกวันที่ยังไม่ได้เก็บ (Day3 เมื่อวาน) ไว้ให้ก่อน และแสดงสถานะ
+    expect(find.text('ยังไม่ได้เก็บ'), findsOneWidget);
+    expect(find.text('เก็บแล้ว 2/2'), findsOneWidget);
+    expect(find.text('ล่วงหน้า (ตามตาราง)'), findsNWidgets(2));
+    expect(find.text('ตามตารางวันนี้ · งดเก็บ'), findsOneWidget);
+    expect(find.text('เริ่มงาน Day3'), findsOneWidget);
+
+    await _tapKey(tester, const ValueKey('reason-รถเสีย'));
+    await _tapKey(tester, const Key('day-confirm'));
+    // ไปหน้าเก็บ แล้วกลับมา M3
+    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsOneWidget);
+    await tester.tap(find.byTooltip('กลับ').last);
+    await tester.pumpAndSettle();
+    expect(find.text('วันที่ 3 · Day3'), findsWidgets);
+    expect(find.byKey(const Key('makeup-note')), findsOneWidget);
+    expect(find.textContaining('รถเสีย'), findsOneWidget);
+
+    final job = ChosenJob.load(DateTime.now())!;
+    expect(job.route, 'Day3');
+    expect(job.reason, 'รถเสีย');
+    expect(sameDay(job.makeupFor!, DateTime.now().subtract(const Duration(days: 1))), isTrue);
+  });
+
+  testWidgets('M13: กลับไปใช้ตามตาราง และที่เลือกไว้เมื่อวานไม่มีผลวันนี้', (tester) async {
+    await _openToday(tester);
+    await _tapKey(tester, const Key('change-day'));
+    expect(find.textContaining('วันนี้ตามตารางเก็บ Day2'), findsOneWidget);
+    expect(find.text('เริ่มงาน Day2'), findsOneWidget);
+    expect(find.text('เหตุผล'), findsNothing);
+
+    // เลือกวันล่วงหน้า → ต้องมีเหตุผล
+    await _tapKey(tester, const ValueKey('day-option-2'));
+    expect(find.text('เหตุผล'), findsOneWidget);
+    // กลับไปตามตาราง
+    await _tapKey(tester, const ValueKey('day-option-4'));
+    await _tapKey(tester, const Key('day-confirm'));
+    await tester.tap(find.byTooltip('กลับ').last);
+    await tester.pumpAndSettle();
+    expect(AppPrefs.instance.truckChoice, isNull);
+
+    await ChosenJob.save(DateTime.now().subtract(const Duration(days: 1)),
+        TruckJob(route: 'Day1', makeupFor: DateTime(2026, 1, 1), reason: 'อื่น ๆ'));
+    expect(ChosenJob.load(DateTime.now()), isNull);
+  });
+}

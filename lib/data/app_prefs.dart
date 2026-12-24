@@ -74,4 +74,9 @@ class AppPrefs {
 
   /// ผลการเก็บที่ยังส่งไม่ได้ (คิวออฟไลน์ จะใช้ในหน้าระหว่างเก็บ)
   int get truckPendingCount => _p.getStringList('truck_pending')?.length ?? 0;
+
+  /// งานที่เลือกใน M13 (JSON พร้อมวันที่ ใช้ได้เฉพาะวันนั้น)
+  String? get truckChoice => _p.getString('truck_choice');
+  Future<void> setTruckChoice(String? v) =>
+      v == null ? _p.remove('truck_choice').then((_) {}) : _p.setString('truck_choice', v).then((_) {});
 }
