@@ -18,28 +18,56 @@ void _snack(BuildContext context, String m) {
     ..showSnackBar(SnackBar(content: Text(m)));
 }
 
-Future<String?> _textDialog(BuildContext context, {required String title, String? hint, String initial = ''}) {
-  final ctl = TextEditingController(text: initial);
-  return showDialog<String>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        key: const Key('dialog-field'),
-        controller: ctl,
-        autofocus: true,
-        decoration: InputDecoration(hintText: hint),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('ยกเลิก')),
-        TextButton(
-          key: const Key('dialog-ok'),
-          onPressed: () => Navigator.of(ctx).pop(ctl.text.trim()),
-          child: const Text('ตกลง'),
+Future<String?> _textDialog(BuildContext context, {required String title, String? hint, String initial = ''}) =>
+    showDialog<String>(
+      context: context,
+      builder: (_) => _TextDialog(title: title, hint: hint, initial: initial),
+    );
+
+/// กล่องกรอกข้อความ: ตัวควบคุมข้อความอยู่กับ widget ของกล่องเอง
+/// (ไม่ dispose ระหว่างที่กล่องกำลังปิด ซึ่งทำให้แอปล้มตอนกดยกเลิก)
+class _TextDialog extends StatefulWidget {
+  const _TextDialog({required this.title, this.hint, this.initial = ''});
+
+  final String title;
+  final String? hint;
+  final String initial;
+
+  @override
+  State<_TextDialog> createState() => _TextDialogState();
+}
+
+class _TextDialogState extends State<_TextDialog> {
+  late final _ctl = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(widget.title),
+        content: TextField(
+          key: const Key('dialog-field'),
+          controller: _ctl,
+          autofocus: true,
+          decoration: InputDecoration(hintText: widget.hint),
         ),
-      ],
-    ),
-  ).whenComplete(ctl.dispose);
+        actions: [
+          TextButton(
+            key: const Key('dialog-cancel'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('ยกเลิก'),
+          ),
+          TextButton(
+            key: const Key('dialog-ok'),
+            onPressed: () => Navigator.of(context).pop(_ctl.text.trim()),
+            child: const Text('ตกลง'),
+          ),
+        ],
+      );
 }
 
 /// S11 · รถและอุปกรณ์: มือถือ 1 เครื่องต่อรถ 1 คัน ผูกด้วย QR
@@ -268,6 +296,19 @@ class _VehicleCard extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(detail, style: AppText.caption.copyWith(color: c.textSecondary)),
+              if (v.isPaired && !expanded) ...[
+                const SizedBox(height: 2),
+                Text('แตะเพื่อเปลี่ยนเครื่องหรือยกเลิกเครื่องเดิม',
+                    style: AppText.caption.copyWith(color: c.accentPrimary)),
+              ],
+              if (expanded && v.isPaired) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'เปลี่ยนเครื่อง: สร้าง QR ใหม่แล้วสแกนด้วยมือถือเครื่องใหม่ เครื่องเดิมจะหลุดเอง '
+                  'ถ้าเครื่องหายหรือเสีย กดยกเลิกเครื่องเดิมได้ทันที',
+                  style: AppText.caption.copyWith(color: c.textSecondary),
+                ),
+              ],
               if (expanded) ...[
                 const SizedBox(height: 12),
                 if (v.pairPayload != null && left != null && !left.isNegative) ...[

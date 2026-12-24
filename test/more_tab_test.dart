@@ -55,6 +55,20 @@ void main() {
     expect(find.textContaining('AB12CD34'), findsOneWidget);
   });
 
+  testWidgets('S11: เพิ่มรถแล้วกดยกเลิก แอปไม่ล้ม', (tester) async {
+    await _openMore(tester);
+    await tester.tap(find.byKey(const ValueKey('more-รถและอุปกรณ์')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('dialog-field')), '84-1441');
+    await tester.tap(find.byKey(const Key('dialog-cancel')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('dialog-field')), findsNothing);
+    expect(_repo.calls, isEmpty);
+  });
+
   testWidgets('ประวัติการแก้ไขทั้งระบบ', (tester) async {
     await _openMore(tester);
     await tester.tap(find.byKey(const ValueKey('more-ประวัติการแก้ไข')));
