@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'data/admin_repository.dart';
 import 'data/app_prefs.dart';
 import 'data/auth_repository.dart';
 import 'data/citizen_repository.dart';
@@ -29,6 +30,7 @@ class AppServices {
     LocationRequestRepository? locationRequests,
     RouteAdminRepository? routeAdmin,
     ReportRepository? reports,
+    AdminRepository? admin,
     this.showMap = true,
   })  : auth = auth ?? SupabaseAuthRepository(),
         supervisor = supervisor ?? SupabaseSupervisorRepository(),
@@ -36,6 +38,7 @@ class AppServices {
         locationRequests = locationRequests ?? SupabaseLocationRequestRepository(),
         routeAdmin = routeAdmin ?? SupabaseRouteAdminRepository(),
         reports = reports ?? SupabaseReportRepository(),
+        admin = admin ?? SupabaseAdminRepository(),
         citizen = citizen ?? SupabaseCitizenRepository(),
         complaints = complaints ?? SupabaseComplaintRepository(),
         device = device ?? RealDeviceServices();
@@ -46,6 +49,7 @@ class AppServices {
   final LocationRequestRepository locationRequests;
   final RouteAdminRepository routeAdmin;
   final ReportRepository reports;
+  final AdminRepository admin;
   final CitizenRepository citizen;
   final ComplaintRepository complaints;
   final DeviceServices device;

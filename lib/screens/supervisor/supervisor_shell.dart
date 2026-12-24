@@ -7,6 +7,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
 import 'complaints_tab.dart';
+import 'more_tab.dart';
 import 'overview_tab.dart';
 import 'reports_tab.dart';
 import 'routes_tab.dart';
@@ -79,7 +80,7 @@ class _SupervisorShellState extends State<SupervisorShell> {
           ),
           RoutesTab(account: widget.account),
           const ReportsTab(),
-          _MoreTab(account: widget.account),
+          MoreTab(account: widget.account),
         ],
       ),
       bottomNavigationBar: _SupervisorNavBar(
@@ -182,63 +183,6 @@ class _SupervisorNavBar extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _MoreTab extends StatelessWidget {
-  const _MoreTab({required this.account});
-
-  final StaffAccount account;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: c.bgSurface, borderRadius: BorderRadius.circular(16)),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: c.tintAccent, borderRadius: BorderRadius.circular(12)),
-                child: AppIcon('users', size: 22, color: c.accentPrimary),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(account.displayName, style: AppText.headline.copyWith(color: c.textPrimary)),
-                    Text(
-                      '${account.roleLabel} · ${account.email}',
-                      style: AppText.caption.copyWith(color: c.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              if (account.isAdmin)
-                Container(
-                  key: const Key('admin-badge'),
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: c.tintTruck, borderRadius: BorderRadius.circular(999)),
-                  child: Text('ผู้ดูแลระบบ', style: AppText.caption.copyWith(color: c.statusTruck)),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'ตารางงาน รถและอุปกรณ์ การแจ้งเตือน (S9–S12)'
-          '${account.isAdmin ? ' และเมนูผู้ดูแลระบบ' : ''} จะเพิ่มในขั้นถัดไป',
-          style: AppText.body.copyWith(color: c.textSecondary),
-        ),
-      ],
     );
   }
 }

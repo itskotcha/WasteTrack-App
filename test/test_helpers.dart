@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:wastetrack_app/app.dart';
+import 'package:wastetrack_app/data/admin_repository.dart';
 import 'package:wastetrack_app/data/app_prefs.dart';
 import 'package:wastetrack_app/data/auth_repository.dart';
 import 'package:wastetrack_app/data/citizen_repository.dart';
@@ -317,6 +318,54 @@ class FakeReportRepository implements ReportRepository {
   }
 }
 
+/// รถ 2 คัน: 82-1234 ผูกแล้วออนไลน์, 82-5678 ยังไม่ผูก
+class FakeAdminRepository implements AdminRepository {
+  final calls = <String>[];
+  AppSettings saved = AppSettings.defaults;
+  String? token;
+
+  @override
+  Future<AppSettings> settings() async => saved;
+
+  @override
+  Future<void> saveSettings(AppSettings s) async {
+    saved = s;
+    calls.add('settings radius=${s.alertRadiusM} reasons=${s.failReasons.length}');
+  }
+
+  @override
+  Future<List<Vehicle>> vehicles() async => [
+        Vehicle(id: 'v1', plate: '82-1234', deviceId: 'd1', deviceModel: 'RMX3521', lastSeen: DateTime.now()),
+        Vehicle(
+          id: 'v2',
+          plate: '82-5678',
+          pairToken: token,
+          pairExpires: token == null ? null : DateTime.now().add(const Duration(minutes: 10)),
+        ),
+      ];
+
+  @override
+  Future<void> saveVehicle({String? id, required String plate, String? note}) async => calls.add('add $plate');
+
+  @override
+  Future<void> newPairToken(String vehicleId) async {
+    token = 'AB12CD34';
+    calls.add('qr $vehicleId');
+  }
+
+  @override
+  Future<void> unpair(String vehicleId) async => calls.add('unpair $vehicleId');
+
+  @override
+  Future<List<EditLogEntry>> recentEdits() async => [
+        EditLogEntry(
+          edit: BinEdit(action: 'delete', createdAt: DateTime(2026, 12, 24, 9), by: 'กชพร', reason: 'ปักซ้ำ'),
+          binCode: 'MK-02-010',
+          routeCode: 'Day2',
+        ),
+      ];
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
@@ -336,6 +385,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     locationRequests: FakeLocationRequestRepository(),
     routeAdmin: FakeRouteAdminRepository(),
     reports: FakeReportRepository(),
+    admin: FakeAdminRepository(),
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);

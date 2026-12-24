@@ -1,6 +1,8 @@
+
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../app_version.dart';
 import '../data/app_prefs.dart';
 import '../screens/entry/about_sheet.dart';
 import '../screens/entry/role_select_screen.dart';
@@ -37,7 +39,7 @@ Future<void> showAppMenuSheet(BuildContext context) {
       SheetRow(
         icon: 'settings',
         title: 'เกี่ยวกับแอป',
-        subtitle: 'WasteTrack 0.10.0',
+        subtitle: 'WasteTrack $appVersion',
         onTap: () {
           Navigator.of(ctx).pop();
           showAboutAppSheet(context);

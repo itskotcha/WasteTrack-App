@@ -1,5 +1,7 @@
+
 import 'package:flutter/material.dart';
 
+import '../../app_version.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/app_sheet.dart';
 
@@ -19,7 +21,7 @@ Future<void> showAboutAppSheet(BuildContext context) {
       SheetRow(
         icon: 'settings',
         iconColor: ctx.colors.accentPrimary,
-        title: 'เวอร์ชันต้นแบบ 0.10.0',
+        title: 'เวอร์ชันต้นแบบ $appVersion',
         subtitle: 'โครงงานวิศวกรรมซอฟต์แวร์ มทร.ล้านนา',
       ),
     ],
