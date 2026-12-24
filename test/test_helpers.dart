@@ -357,6 +357,33 @@ class FakeAdminRepository implements AdminRepository {
   Future<void> unpair(String vehicleId) async => calls.add('unpair $vehicleId');
 
   @override
+  Future<Schedule> schedule(DateTime from, DateTime to) async => Schedule(
+        anchor: DateTime(2026, 12, 1),
+        routes: const ['Day1', 'Day2', 'Day3', 'Day4', 'Day5'],
+        startTime: '03:00',
+        days: [
+          for (var i = 0; i < 7; i++)
+            from.add(Duration(days: i)).day == 26
+                ? ScheduleDay(day: from.add(Duration(days: i)), holiday: true, holidayName: 'ทดสอบ')
+                : ScheduleDay(day: from.add(Duration(days: i)), jobs: [
+                    ScheduleJob(vehicleKey: 'v1', plate: '82-1234', route: 'Day${i % 5 + 1}'),
+                  ]),
+        ],
+      );
+
+  @override
+  Future<void> setHoliday(DateTime day, {String? name, required bool on}) async =>
+      calls.add('holiday ${day.day} $on ${name ?? ''}');
+
+  @override
+  Future<void> setOverride(DateTime day, String vehicleKey, String? route) async =>
+      calls.add('override ${day.day} $vehicleKey $route');
+
+  @override
+  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime}) async =>
+      calls.add('rotation ${anchor.day} $startTime');
+
+  @override
   Future<List<EditLogEntry>> recentEdits() async => [
         EditLogEntry(
           edit: BinEdit(action: 'delete', createdAt: DateTime(2026, 12, 24, 9), by: 'กชพร', reason: 'ปักซ้ำ'),

@@ -11,6 +11,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/placeholder_screen.dart';
 import '../entry/role_select_screen.dart';
 import 'admin_screens.dart';
+import 'schedule_screen.dart';
 
 /// S9 · เพิ่มเติม
 class MoreTab extends StatelessWidget {
@@ -33,7 +34,7 @@ class MoreTab extends StatelessWidget {
     final c = context.colors;
     final items = [
       ('calendar', 'ตารางงาน', 'รถคันไหนเก็บเส้นทางไหน วันไหน',
-          () => _push(context, const PlaceholderScreen(title: 'ตารางงาน', description: 'ตารางงานรายสัปดาห์และงดเก็บวันหยุด (S10) จะเพิ่มในขั้นถัดไป'))),
+          () => _push(context, const ScheduleScreen())),
       ('truck', 'รถและอุปกรณ์', 'ผูกมือถือกับรถด้วย QR', () => _push(context, const VehiclesScreen())),
       ('settings', 'ตั้งค่าการแจ้งเตือน', 'รัศมี จุดล่วงหน้า เกณฑ์ GPS', () => _push(context, const SettingsScreen())),
       ('list', 'ประวัติการแก้ไข', 'ใครแก้อะไร เมื่อไร', () => _push(context, const EditLogScreen())),

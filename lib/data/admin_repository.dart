@@ -127,6 +127,54 @@ class EditLogEntry {
   final String routeCode;
 }
 
+/// S10 · งานของรถหนึ่งคันในหนึ่งวัน
+class ScheduleJob {
+  const ScheduleJob({required this.vehicleKey, required this.route, this.plate, this.override = false});
+  final String vehicleKey; // vehicles.id หรือ '*' (ยังไม่มีรถ)
+  final String? plate;
+  final String route;
+  final bool override;
+}
+
+class ScheduleDay {
+  const ScheduleDay({required this.day, this.holiday = false, this.holidayName, this.jobs = const []});
+  final DateTime day;
+  final bool holiday;
+  final String? holidayName;
+  final List<ScheduleJob> jobs;
+}
+
+class Schedule {
+  const Schedule({required this.anchor, required this.routes, required this.startTime, required this.days});
+  final DateTime anchor;
+  final List<String> routes;
+  final String startTime;
+  final List<ScheduleDay> days;
+
+  factory Schedule.fromJson(Map<String, dynamic> j) => Schedule(
+        anchor: DateTime.parse(j['anchor'] as String),
+        routes: [for (final r in (j['routes'] as List? ?? const [])) '$r'],
+        startTime: (j['start_time'] as String?) ?? '03:00',
+        days: [
+          for (final d in (j['days'] as List? ?? const []))
+            ScheduleDay(
+              day: DateTime.parse(d['day'] as String),
+              holiday: d['holiday'] == true,
+              holidayName: d['holiday_name'] as String?,
+              jobs: [
+                for (final x in (d['jobs'] as List? ?? const []))
+                  ScheduleJob(
+                    vehicleKey: x['vehicle_key'] as String,
+                    plate: x['plate'] as String?,
+                    route: x['route'] as String,
+                    override: x['override'] == true,
+                  ),
+              ],
+            ),
+        ],
+      );
+}
+
 abstract class AdminRepository {
   Future<AppSettings> settings();
   Future<void> saveSettings(AppSettings s);
@@ -135,7 +183,15 @@ abstract class AdminRepository {
   Future<void> newPairToken(String vehicleId);
   Future<void> unpair(String vehicleId);
   Future<List<EditLogEntry>> recentEdits();
+  Future<Schedule> schedule(DateTime from, DateTime to);
+  Future<void> setHoliday(DateTime day, {String? name, required bool on});
+
+  /// route = null คือกลับไปใช้รอบประจำ
+  Future<void> setOverride(DateTime day, String vehicleKey, String? route);
+  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime});
 }
+
+String _day(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 class SupabaseAdminRepository implements AdminRepository {
   @override
@@ -184,5 +240,33 @@ class SupabaseAdminRepository implements AdminRepository {
           routeCode: e['route_code'] as String,
         ),
     ];
+  }
+
+  @override
+  Future<Schedule> schedule(DateTime from, DateTime to) async {
+    if (!Backend.isReady) throw BackendNotConfigured();
+    final res = await Backend.client.rpc('schedule_range', params: {'p_from': _day(from), 'p_to': _day(to)});
+    return Schedule.fromJson(Map<String, dynamic>.from(res as Map));
+  }
+
+  @override
+  Future<void> setHoliday(DateTime day, {String? name, required bool on}) async {
+    await Backend.client.rpc('set_holiday', params: {'p_day': _day(day), 'p_name': name, 'p_on': on});
+  }
+
+  @override
+  Future<void> setOverride(DateTime day, String vehicleKey, String? route) async {
+    await Backend.client.rpc('set_schedule_override', params: {
+      'p_day': _day(day),
+      'p_vehicle_key': vehicleKey,
+      'p_route': route,
+    });
+  }
+
+  @override
+  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime}) async {
+    await Backend.client.rpc('save_app_settings', params: {
+      'p': {'schedule_anchor': _day(anchor), 'schedule_start': startTime},
+    });
   }
 }
