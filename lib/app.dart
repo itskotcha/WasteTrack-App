@@ -12,9 +12,12 @@ import 'data/location_request_repository.dart';
 import 'data/report_repository.dart';
 import 'data/route_admin_repository.dart';
 import 'data/supervisor_repository.dart';
+import 'data/truck_repository.dart';
 import 'screens/citizen/citizen_home_screen.dart';
 import 'screens/entry/role_select_screen.dart';
 import 'screens/staff/staff_gate.dart';
+import 'screens/truck/qr_scan_screen.dart';
+import 'screens/truck/truck_gate.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 
@@ -31,6 +34,8 @@ class AppServices {
     RouteAdminRepository? routeAdmin,
     ReportRepository? reports,
     AdminRepository? admin,
+    TruckRepository? truck,
+    QrScanner? scanQr,
     this.showMap = true,
   })  : auth = auth ?? SupabaseAuthRepository(),
         supervisor = supervisor ?? SupabaseSupervisorRepository(),
@@ -39,6 +44,8 @@ class AppServices {
         routeAdmin = routeAdmin ?? SupabaseRouteAdminRepository(),
         reports = reports ?? SupabaseReportRepository(),
         admin = admin ?? SupabaseAdminRepository(),
+        truck = truck ?? SupabaseTruckRepository(),
+        scanQr = scanQr ?? openQrScanner,
         citizen = citizen ?? SupabaseCitizenRepository(),
         complaints = complaints ?? SupabaseComplaintRepository(),
         device = device ?? RealDeviceServices();
@@ -50,6 +57,10 @@ class AppServices {
   final RouteAdminRepository routeAdmin;
   final ReportRepository reports;
   final AdminRepository admin;
+  final TruckRepository truck;
+
+  /// เปิดกล้องสแกน QR (เทสต์แทนด้วยค่าคงที่)
+  final QrScanner scanQr;
   final CitizenRepository citizen;
   final ComplaintRepository complaints;
   final DeviceServices device;
@@ -97,5 +108,6 @@ Widget homeForRole(AppRole? role) => switch (role) {
           showMap: AppServices.instance.showMap,
         ),
       AppRole.staff => const StaffGate(),
+      AppRole.truck => const TruckGate(),
       _ => const RoleSelectScreen(),
     };

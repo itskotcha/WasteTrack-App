@@ -44,4 +44,19 @@ class AppPrefs {
   Future<void> setReporterField(String key, String value) => value.isEmpty
       ? _p.remove('reporter_$key').then((_) {})
       : _p.setString('reporter_$key', value).then((_) {});
+
+  /// มือถือประจำรถ: รหัสเครื่อง (สุ่มครั้งแรก) และรถที่ผูกอยู่
+  String? get truckDeviceId => _p.getString('truck_device_id');
+  Future<void> setTruckDeviceId(String v) => _p.setString('truck_device_id', v);
+  String? get truckVehicleId => _p.getString('truck_vehicle_id');
+  String? get truckPlate => _p.getString('truck_plate');
+  Future<void> setTruckVehicle(String? id, String? plate) async {
+    if (id == null) {
+      await _p.remove('truck_vehicle_id');
+      await _p.remove('truck_plate');
+    } else {
+      await _p.setString('truck_vehicle_id', id);
+      await _p.setString('truck_plate', plate ?? '');
+    }
+  }
 }

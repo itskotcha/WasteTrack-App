@@ -1,7 +1,7 @@
 name: wastetrack_app
 description: WasteTrack - ระบบติดตามรถขยะ อบต.แม่คะ (แอปมือถือ ประชาชน / เจ้าหน้าที่ / มือถือประจำรถ)
 publish_to: 'none'
-version: 0.12.0+13
+version: 0.13.0+14
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -9,11 +9,13 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  device_info_plus:
   flutter_map: ^8.2.0
   flutter_svg: ^2.0.10
   geolocator: ^13.0.2
   image_picker: ^1.1.2
   latlong2: ^0.9.1
+  mobile_scanner:
   pdf: ^3.11.1
   printing: ^5.13.4
   qr_flutter: ^4.1.0

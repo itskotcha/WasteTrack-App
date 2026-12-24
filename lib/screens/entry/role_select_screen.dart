@@ -7,21 +7,13 @@ import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
-import '../../widgets/placeholder_screen.dart';
 import '../staff/staff_gate.dart';
+import '../truck/truck_gate.dart';
 import 'about_sheet.dart';
 
 /// E1 · เลือกการใช้งาน — หน้าแรกของแอป
 class RoleSelectScreen extends StatelessWidget {
   const RoleSelectScreen({super.key});
-
-  void _open(BuildContext context, String title, String description) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => PlaceholderScreen(title: title, description: description),
-      ),
-    );
-  }
 
   /// จำบทบาทที่เลือก แล้วเปิดหน้าหลักของบทบาทนั้นแทนหน้าแรก
   Future<void> _choose(BuildContext context, AppRole role) async {
@@ -82,8 +74,9 @@ class RoleSelectScreen extends StatelessWidget {
                 iconBackground: c.tintSkipped,
                 title: 'มือถือประจำรถ',
                 subtitle: 'สแกน QR จากหัวหน้าฝ่ายเพื่อผูกเครื่องกับรถ',
-                onTap: () => _open(context, 'มือถือประจำรถ',
-                    'หน้าผูกเครื่องกับรถด้วย QR จากหัวหน้าฝ่าย'),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const TruckGate()),
+                ),
               ),
             ],
           ),

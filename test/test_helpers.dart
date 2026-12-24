@@ -14,6 +14,7 @@ import 'package:wastetrack_app/data/location_request_repository.dart';
 import 'package:wastetrack_app/data/report_repository.dart';
 import 'package:wastetrack_app/data/route_admin_repository.dart';
 import 'package:wastetrack_app/data/supervisor_repository.dart';
+import 'package:wastetrack_app/data/truck_repository.dart';
 import 'package:wastetrack_app/data/models.dart';
 import 'package:wastetrack_app/theme/theme_controller.dart';
 
@@ -394,9 +395,43 @@ class FakeAdminRepository implements AdminRepository {
 }
 
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
+/// มือถือประจำรถปลอม: รหัสถูกคือ 82-1234 / ABCD1234
+class FakeTruckRepository implements TruckRepository {
+  final calls = <String>[];
+
+  /// ผลของ session(): null = ถูกยกเลิก, throwOffline = จำลองไม่มีเน็ต
+  TruckVehicle? sessionResult = const TruckVehicle(id: 'v1', plate: '82-1234');
+  bool throwOffline = false;
+
+  @override
+  Future<TruckVehicle> pairWithToken(String token) async {
+    calls.add('token $token');
+    if (token != 'ABCD1234') throw const TruckPairException('QR ไม่ถูกต้องหรือหมดอายุ');
+    return const TruckVehicle(id: 'v1', plate: '82-1234');
+  }
+
+  @override
+  Future<TruckVehicle> pairWithCode(String plate, String code) async {
+    calls.add('code $plate $code');
+    if (plate != '82-1234' || code.toUpperCase() != 'ABCD1234') {
+      throw const TruckPairException('ทะเบียนหรือรหัสไม่ถูกต้อง');
+    }
+    return const TruckVehicle(id: 'v1', plate: '82-1234');
+  }
+
+  @override
+  Future<TruckVehicle?> session() async {
+    calls.add('session');
+    if (throwOffline) throw Exception('offline');
+    return sessionResult;
+  }
+}
+
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
+  FakeTruckRepository? truck,
+  String? qr,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   await AppPrefs.load();
@@ -413,9 +448,12 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     routeAdmin: FakeRouteAdminRepository(),
     reports: FakeReportRepository(),
     admin: FakeAdminRepository(),
+    truck: truck ?? FakeTruckRepository(),
+    scanQr: (_) async => qr,
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);
+  await tester.pumpWidget(const SizedBox()); // เริ่มใหม่ทุกครั้ง ไม่ใช้ state ของแอปก่อนหน้า
   await tester.pumpWidget(WasteTrackApp(themeController: controller));
   await tester.pumpAndSettle();
   return (controller, repo, complaints);
