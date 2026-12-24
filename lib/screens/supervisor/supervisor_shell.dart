@@ -8,6 +8,7 @@ import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
 import 'complaints_tab.dart';
 import 'overview_tab.dart';
+import 'routes_tab.dart';
 
 /// หน้าหลักหัวหน้าฝ่าย: แถบเมนูล่าง 5 แท็บ (ภาพรวม · เรื่องแจ้ง · เส้นทาง · รายงาน · เพิ่มเติม)
 class SupervisorShell extends StatefulWidget {
@@ -75,7 +76,7 @@ class _SupervisorShellState extends State<SupervisorShell> {
             pendingRequests: _pendingRequests,
             onChanged: () => _overviewKey.currentState?.refresh(),
           ),
-          const _ComingTab(icon: 'map', title: 'เส้นทางและจุดถังขยะ', screen: 'S6'),
+          RoutesTab(account: widget.account),
           const _ComingTab(icon: 'chart', title: 'รายงาน', screen: 'S8'),
           _MoreTab(account: widget.account),
         ],

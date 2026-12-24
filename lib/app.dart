@@ -8,6 +8,7 @@ import 'data/complaint_admin_repository.dart';
 import 'data/complaint_repository.dart';
 import 'data/device_services.dart';
 import 'data/location_request_repository.dart';
+import 'data/route_admin_repository.dart';
 import 'data/supervisor_repository.dart';
 import 'screens/citizen/citizen_home_screen.dart';
 import 'screens/entry/role_select_screen.dart';
@@ -25,11 +26,13 @@ class AppServices {
     SupervisorRepository? supervisor,
     ComplaintAdminRepository? complaintAdmin,
     LocationRequestRepository? locationRequests,
+    RouteAdminRepository? routeAdmin,
     this.showMap = true,
   })  : auth = auth ?? SupabaseAuthRepository(),
         supervisor = supervisor ?? SupabaseSupervisorRepository(),
         complaintAdmin = complaintAdmin ?? SupabaseComplaintAdminRepository(),
         locationRequests = locationRequests ?? SupabaseLocationRequestRepository(),
+        routeAdmin = routeAdmin ?? SupabaseRouteAdminRepository(),
         citizen = citizen ?? SupabaseCitizenRepository(),
         complaints = complaints ?? SupabaseComplaintRepository(),
         device = device ?? RealDeviceServices();
@@ -38,6 +41,7 @@ class AppServices {
   final SupervisorRepository supervisor;
   final ComplaintAdminRepository complaintAdmin;
   final LocationRequestRepository locationRequests;
+  final RouteAdminRepository routeAdmin;
   final CitizenRepository citizen;
   final ComplaintRepository complaints;
   final DeviceServices device;

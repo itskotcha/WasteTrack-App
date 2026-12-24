@@ -10,6 +10,7 @@ import 'package:wastetrack_app/data/complaint_admin_repository.dart';
 import 'package:wastetrack_app/data/complaint_repository.dart';
 import 'package:wastetrack_app/data/device_services.dart';
 import 'package:wastetrack_app/data/location_request_repository.dart';
+import 'package:wastetrack_app/data/route_admin_repository.dart';
 import 'package:wastetrack_app/data/supervisor_repository.dart';
 import 'package:wastetrack_app/data/models.dart';
 import 'package:wastetrack_app/theme/theme_controller.dart';
@@ -237,6 +238,49 @@ class FakeLocationRequestRepository implements LocationRequestRepository {
   Future<void> reject(String id) async => calls.add('reject $id');
 }
 
+/// เส้นทาง Day2 มี 4 จุด เรียงสลับกันอยู่ (MK-02-003 อยู่ไกลสุดแต่ลำดับ 2)
+class FakeRouteAdminRepository implements RouteAdminRepository {
+  final calls = <String>[];
+
+  @override
+  Future<List<RouteInfo>> routes() async => const [
+        RouteInfo(code: 'Day1', name: 'วันที่ 1', villages: '1, 13, 10', active: 206, mooConfirmed: 206),
+        RouteInfo(code: 'Day2', name: 'วันที่ 2', villages: '6, 14, 9', active: 4, mooConfirmed: 1),
+        RouteInfo(code: 'TEST', name: 'เส้นทางทดลอง', active: 43),
+      ];
+
+  @override
+  Future<List<BinRecord>> bins(String routeCode) async => const [
+        BinRecord(id: 'b1', code: 'MK-02-001', seq: 1, position: LatLng(19.800, 99.200), villageMoo: '6'),
+        BinRecord(id: 'b3', code: 'MK-02-003', seq: 2, position: LatLng(19.803, 99.200), villageMooGuess: '6'),
+        BinRecord(id: 'b2', code: 'MK-02-002', seq: 3, position: LatLng(19.801, 99.200), villageMooGuess: '6'),
+        BinRecord(id: 'b4', code: 'MK-02-004', seq: 4, position: LatLng(19.802, 99.200), active: false, hasBin: false),
+      ];
+
+  @override
+  Future<List<String>> villages() async => [for (var i = 1; i <= 15; i++) '$i'];
+
+  @override
+  Future<String> save(BinDraft d) async {
+    calls.add('save ${d.id ?? 'new'} ${d.routeCode} ${d.code} moo=${d.villageMoo} note=${d.note} after=${d.afterSeq}');
+    return d.id ?? 'new-id';
+  }
+
+  @override
+  Future<void> delete(String binId, String reason) async => calls.add('delete $binId $reason');
+
+  @override
+  Future<int> reorder(String routeCode, List<String> binIds) async {
+    calls.add('reorder $routeCode ${binIds.join(',')}');
+    return 2;
+  }
+
+  @override
+  Future<List<BinEdit>> history(String binId) async => [
+        BinEdit(action: 'move', createdAt: DateTime(2026, 12, 23, 9), by: 'หัวหน้าฝ่าย (ทดสอบ)', moveM: 14),
+      ];
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
@@ -254,6 +298,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     supervisor: FakeSupervisorRepository(),
     complaintAdmin: FakeComplaintAdminRepository(),
     locationRequests: FakeLocationRequestRepository(),
+    routeAdmin: FakeRouteAdminRepository(),
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);

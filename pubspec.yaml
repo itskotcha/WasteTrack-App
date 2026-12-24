@@ -1,7 +1,7 @@
 name: wastetrack_app
 description: WasteTrack - ระบบติดตามรถขยะ อบต.แม่คะ (แอปมือถือ ประชาชน / เจ้าหน้าที่ / มือถือประจำรถ)
 publish_to: 'none'
-version: 0.8.0+8
+version: 0.9.0+9
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
