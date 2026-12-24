@@ -8,6 +8,7 @@ import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
 import 'complaints_tab.dart';
 import 'overview_tab.dart';
+import 'reports_tab.dart';
 import 'routes_tab.dart';
 
 /// หน้าหลักหัวหน้าฝ่าย: แถบเมนูล่าง 5 แท็บ (ภาพรวม · เรื่องแจ้ง · เส้นทาง · รายงาน · เพิ่มเติม)
@@ -77,7 +78,7 @@ class _SupervisorShellState extends State<SupervisorShell> {
             onChanged: () => _overviewKey.currentState?.refresh(),
           ),
           RoutesTab(account: widget.account),
-          const _ComingTab(icon: 'chart', title: 'รายงาน', screen: 'S8'),
+          const ReportsTab(),
           _MoreTab(account: widget.account),
         ],
       ),
@@ -179,38 +180,6 @@ class _SupervisorNavBar extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// แท็บที่ยังไม่ได้ทำ (จะแทนที่ทีละขั้น)
-class _ComingTab extends StatelessWidget {
-  const _ComingTab({required this.icon, required this.title, required this.screen});
-
-  final String icon;
-  final String title;
-  final String screen;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(icon, size: 40, color: c.textSecondary),
-            const SizedBox(height: 12),
-            Text(title, style: AppText.headline.copyWith(color: c.textPrimary)),
-            const SizedBox(height: 4),
-            Text(
-              'กำลังพัฒนา ($screen)',
-              style: AppText.body.copyWith(color: c.textSecondary),
-            ),
-          ],
         ),
       ),
     );

@@ -10,6 +10,7 @@ import 'package:wastetrack_app/data/complaint_admin_repository.dart';
 import 'package:wastetrack_app/data/complaint_repository.dart';
 import 'package:wastetrack_app/data/device_services.dart';
 import 'package:wastetrack_app/data/location_request_repository.dart';
+import 'package:wastetrack_app/data/report_repository.dart';
 import 'package:wastetrack_app/data/route_admin_repository.dart';
 import 'package:wastetrack_app/data/supervisor_repository.dart';
 import 'package:wastetrack_app/data/models.dart';
@@ -283,6 +284,39 @@ class FakeRouteAdminRepository implements RouteAdminRepository {
       ];
 }
 
+/// รายงาน: 2 รอบ เก็บ 180/200 · หมู่ 6 เก็บ 80% แจ้ง 3 · หมู่ 14 เก็บ 100%
+class FakeReportRepository implements ReportRepository {
+  final calls = <String>[];
+
+  @override
+  Future<SupervisorReport> report(DateTime from, DateTime to, {String? route}) async {
+    calls.add('report ${route ?? 'all'}');
+    return SupervisorReport(
+      from: from,
+      to: to,
+      route: route,
+      rounds: 2,
+      roundsEnded: 2,
+      avgMinutes: 222,
+      expected: 200,
+      collected: 180,
+      skipped: 15,
+      failed: 5,
+      requestsApproved: 4,
+      avgPinErrorM: 9.84,
+      reasons: const [ReasonCount('เข้าไม่ถึง', 12), ReasonCount('ไม่มีขยะ', 8)],
+      perRoute: const [RouteReport(code: 'Day2', name: 'วันที่ 2', rounds: 2, expected: 200, collected: 180)],
+      villages: const [
+        VillageReport(moo: '6', name: 'บ้านแม่คะ', expected: 100, collected: 80, complaints: 3),
+        VillageReport(moo: '14', expected: 100, collected: 100, complaints: 0),
+      ],
+      roundRows: [
+        RoundRow(route: 'Day2', startedAt: DateTime(2026, 12, 20, 5), expected: 100, collected: 90, skipped: 8, failed: 2),
+      ],
+    );
+  }
+}
+
 /// เปิดแอปในเทสต์ พร้อมค่าที่จำไว้ในเครื่อง (ถ้ามี)
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
@@ -301,6 +335,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     complaintAdmin: FakeComplaintAdminRepository(),
     locationRequests: FakeLocationRequestRepository(),
     routeAdmin: FakeRouteAdminRepository(),
+    reports: FakeReportRepository(),
     showMap: false,
   );
   final controller = ThemeController(ThemeMode.dark);
