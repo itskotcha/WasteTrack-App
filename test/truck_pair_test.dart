@@ -53,7 +53,7 @@ void main() {
     expect(find.text('รถ 82-1234'), findsWidgets);
     expect(AppPrefs.instance.truckVehicleId, 'v1');
     expect(AppPrefs.instance.role, AppRole.truck);
-    expect(truck.calls.last, 'code 82-1234 abcd1234');
+    expect(truck.calls, contains('code 82-1234 abcd1234'));
   });
 
   testWidgets('M1: สแกน QR ผูกเครื่องได้ และ QR อื่นแจ้งเตือน', (tester) async {
@@ -67,7 +67,7 @@ void main() {
     await pumpWasteTrack(tester, truck: truck, qr: 'WT1:ABCD1234');
     await _openTruck(tester);
     await _tapKey(tester, 'scan-qr');
-    expect(truck.calls.single, 'token ABCD1234');
+    expect(truck.calls, contains('token ABCD1234'));
     expect(find.byKey(const Key('truck-plate')), findsOneWidget);
   });
 
@@ -77,7 +77,7 @@ void main() {
     final ok = FakeTruckRepository();
     await pumpWasteTrack(tester, prefs: paired, truck: ok);
     expect(find.byKey(const Key('truck-plate')), findsOneWidget);
-    expect(ok.calls, ['session']);
+    expect(ok.calls, contains('session'));
 
     final offline = FakeTruckRepository()..throwOffline = true;
     await pumpWasteTrack(tester, prefs: paired, truck: offline);

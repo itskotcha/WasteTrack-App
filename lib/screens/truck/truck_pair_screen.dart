@@ -9,7 +9,7 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
 import '../entry/role_select_screen.dart';
-import 'truck_home_screen.dart';
+import 'truck_ready_screen.dart';
 
 /// M1 · ผูกเครื่องกับรถ — สแกน QR จากหัวหน้างาน หรือกรอกทะเบียนรถ + รหัส
 class TruckPairScreen extends StatefulWidget {
@@ -50,7 +50,7 @@ class _TruckPairScreenState extends State<TruckPairScreen> {
       await AppPrefs.instance.setRole(AppRole.truck);
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => TruckHomeScreen(plate: v.plate, justPaired: true)),
+        MaterialPageRoute(builder: (_) => TruckReadyScreen(plate: v.plate, justPaired: true)),
         (_) => false,
       );
     } on TruckPairException catch (e) {

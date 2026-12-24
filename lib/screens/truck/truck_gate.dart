@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../data/app_prefs.dart';
-import 'truck_home_screen.dart';
+import 'truck_ready_screen.dart';
 import 'truck_pair_screen.dart';
 
-/// เปิดแอปในบทบาทมือถือประจำรถ: ยังไม่ผูก → M1, ผูกแล้ว → หน้าหลักรถ
+/// เปิดแอปในบทบาทมือถือประจำรถ: ยังไม่ผูก → M1, ผูกแล้ว → M2 ตรวจความพร้อม
 /// ตรวจกับเซิร์ฟเวอร์เบื้องหลัง ถ้าหัวหน้างานยกเลิกเครื่องนี้แล้วกลับไป M1
 class TruckGate extends StatefulWidget {
   const TruckGate({super.key});
@@ -46,5 +46,5 @@ class _TruckGateState extends State<TruckGate> {
 
   @override
   Widget build(BuildContext context) =>
-      _plate == null ? TruckPairScreen(notice: _notice) : TruckHomeScreen(plate: _plate!);
+      _plate == null ? TruckPairScreen(notice: _notice) : TruckReadyScreen(plate: _plate!);
 }

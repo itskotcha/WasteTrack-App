@@ -35,6 +35,7 @@ class AppServices {
     ReportRepository? reports,
     AdminRepository? admin,
     TruckRepository? truck,
+    TruckChecks? truckChecks,
     QrScanner? scanQr,
     this.showMap = true,
   })  : auth = auth ?? SupabaseAuthRepository(),
@@ -45,6 +46,7 @@ class AppServices {
         reports = reports ?? SupabaseReportRepository(),
         admin = admin ?? SupabaseAdminRepository(),
         truck = truck ?? SupabaseTruckRepository(),
+        truckChecks = truckChecks ?? RealTruckChecks(),
         scanQr = scanQr ?? openQrScanner,
         citizen = citizen ?? SupabaseCitizenRepository(),
         complaints = complaints ?? SupabaseComplaintRepository(),
@@ -58,6 +60,7 @@ class AppServices {
   final ReportRepository reports;
   final AdminRepository admin;
   final TruckRepository truck;
+  final TruckChecks truckChecks;
 
   /// เปิดกล้องสแกน QR (เทสต์แทนด้วยค่าคงที่)
   final QrScanner scanQr;

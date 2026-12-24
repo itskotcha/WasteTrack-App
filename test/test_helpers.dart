@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -419,6 +421,48 @@ class FakeTruckRepository implements TruckRepository {
     return const TruckVehicle(id: 'v1', plate: '82-1234');
   }
 
+  /// โหลดข้อมูลเส้นทางไม่ได้ (จำลองไม่มีสัญญาณ)
+  bool bundleOffline = false;
+
+  @override
+  Future<TruckBundle> downloadBundle() async {
+    calls.add('bundle');
+    if (bundleOffline) throw Exception('offline');
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final json = {
+      'vehicle': {'id': 'v1', 'plate': '82-1234'},
+      'settings': {'gps_accept_m': 30},
+      'routes': [
+        {
+          'code': 'Day1',
+          'name': 'วันที่ 1',
+          'bins': [
+            {'id': 'b1', 'code': 'D1-001', 'seq': 1, 'lat': 18.3, 'lng': 99.5},
+            {'id': 'b2', 'code': 'D1-002', 'seq': 2, 'lat': 18.31, 'lng': 99.51},
+          ],
+        },
+        {'code': 'Day2', 'name': 'วันที่ 2', 'bins': []},
+      ],
+      'schedule': {
+        'anchor': '2026-12-01',
+        'routes': ['Day1', 'Day2'],
+        'start_time': '03:00',
+        'days': [
+          {
+            'day': '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
+            'holiday': false,
+            'jobs': [
+              {'vehicle_key': 'v1', 'plate': '82-1234', 'route': 'Day2', 'override': false},
+            ],
+          },
+        ],
+      },
+    };
+    await AppPrefs.instance.setTruckBundle(jsonEncode(json), now);
+    return TruckBundle.fromJson(json, now);
+  }
+
   @override
   Future<TruckVehicle?> session() async {
     calls.add('session');
@@ -427,10 +471,41 @@ class FakeTruckRepository implements TruckRepository {
   }
 }
 
+/// ผลตรวจในเครื่องปลอม (ค่าเริ่มต้นผ่านทุกข้อ)
+class FakeTruckChecks implements TruckChecks {
+  LocationAccess access = LocationAccess.granted;
+  bool gps = true;
+  double? accuracy = 4;
+  (int, bool) batteryValue = (84, false);
+  int openedSettings = 0;
+
+  @override
+  Future<LocationAccess> locationAccess({bool request = false}) async {
+    if (request && access == LocationAccess.denied) access = LocationAccess.granted;
+    return access;
+  }
+
+  @override
+  Future<bool> gpsEnabled() async => gps;
+
+  @override
+  Future<double?> gpsAccuracy() async => accuracy;
+
+  @override
+  Future<(int, bool)> battery() async => batteryValue;
+
+  @override
+  Future<void> openLocationSettings() async => openedSettings++;
+
+  @override
+  Future<void> openAppSettings() async => openedSettings++;
+}
+
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(
   WidgetTester tester, {
   Map<String, Object> prefs = const {},
   FakeTruckRepository? truck,
+  FakeTruckChecks? checks,
   String? qr,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
@@ -449,6 +524,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
     reports: FakeReportRepository(),
     admin: FakeAdminRepository(),
     truck: truck ?? FakeTruckRepository(),
+    truckChecks: checks ?? FakeTruckChecks(),
     scanQr: (_) async => qr,
     showMap: false,
   );

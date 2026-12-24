@@ -59,4 +59,19 @@ class AppPrefs {
       await _p.setString('truck_plate', plate ?? '');
     }
   }
+
+  /// ชุดข้อมูลเส้นทางของรถที่โหลดเก็บไว้ (JSON) และเวลาที่โหลด
+  String? get truckBundleJson => _p.getString('truck_bundle');
+  DateTime? get truckBundleAt {
+    final v = _p.getString('truck_bundle_at');
+    return v == null ? null : DateTime.tryParse(v);
+  }
+
+  Future<void> setTruckBundle(String json, DateTime at) async {
+    await _p.setString('truck_bundle', json);
+    await _p.setString('truck_bundle_at', at.toIso8601String());
+  }
+
+  /// ผลการเก็บที่ยังส่งไม่ได้ (คิวออฟไลน์ จะใช้ในหน้าระหว่างเก็บ)
+  int get truckPendingCount => _p.getStringList('truck_pending')?.length ?? 0;
 }

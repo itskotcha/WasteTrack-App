@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:math';
 
+import 'package:battery_plus/battery_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_version.dart';
+import 'admin_repository.dart';
 import 'app_prefs.dart';
 
 /// รถที่เครื่องนี้ผูกอยู่
@@ -15,6 +19,106 @@ class TruckVehicle {
 
   static TruckVehicle fromJson(Map<String, dynamic> j) =>
       TruckVehicle(id: j['vehicle_id'] as String, plate: j['plate'] as String);
+}
+
+/// จุดเก็บในชุดข้อมูลของรถ
+class TruckBin {
+  const TruckBin({
+    required this.id,
+    required this.code,
+    required this.seq,
+    required this.lat,
+    required this.lng,
+    this.hasBin = true,
+    this.note,
+    this.villageMoo,
+  });
+
+  final String id;
+  final String code;
+  final int seq;
+  final double lat;
+  final double lng;
+  final bool hasBin;
+  final String? note;
+  final int? villageMoo;
+
+  static TruckBin fromJson(Map<String, dynamic> j) => TruckBin(
+        id: j['id'] as String,
+        code: j['code'] as String,
+        seq: (j['seq'] as num).toInt(),
+        lat: (j['lat'] as num).toDouble(),
+        lng: (j['lng'] as num).toDouble(),
+        hasBin: j['has_bin'] != false,
+        note: j['note'] as String?,
+        villageMoo: (j['village_moo'] as num?)?.toInt(),
+      );
+}
+
+class TruckRoute {
+  const TruckRoute({required this.code, required this.name, this.villages, this.bins = const []});
+  final String code;
+  final String name;
+  final String? villages;
+  final List<TruckBin> bins;
+
+  static TruckRoute fromJson(Map<String, dynamic> j) => TruckRoute(
+        code: j['code'] as String,
+        name: j['name'] as String,
+        villages: j['villages'] as String?,
+        bins: [for (final b in (j['bins'] as List? ?? const [])) TruckBin.fromJson(Map<String, dynamic>.from(b as Map))],
+      );
+}
+
+/// ข้อมูลที่รถเก็บไว้ในเครื่อง (ใช้ได้ตอนไม่มีสัญญาณ): ค่าตั้ง เส้นทาง จุด และตารางงาน 14 วัน
+class TruckBundle {
+  const TruckBundle({
+    required this.vehicleId,
+    required this.plate,
+    required this.settings,
+    required this.routes,
+    required this.schedule,
+    required this.downloadedAt,
+  });
+
+  final String vehicleId;
+  final String plate;
+  final AppSettings settings;
+  final List<TruckRoute> routes;
+  final Schedule? schedule;
+  final DateTime downloadedAt;
+
+  int get binCount => routes.fold(0, (n, r) => n + r.bins.length);
+
+  /// อัปเดตวันนี้หรือยัง (ข้อมูลเมื่อวานถือว่าเก่า)
+  bool isFresh(DateTime now) =>
+      downloadedAt.year == now.year && downloadedAt.month == now.month && downloadedAt.day == now.day;
+
+  static TruckBundle fromJson(Map<String, dynamic> j, DateTime downloadedAt) {
+    final v = Map<String, dynamic>.from(j['vehicle'] as Map);
+    final s = j['settings'];
+    final sch = j['schedule'];
+    return TruckBundle(
+      vehicleId: v['id'] as String,
+      plate: v['plate'] as String,
+      settings: s == null ? AppSettings.defaults : AppSettings.fromJson(Map<String, dynamic>.from(s as Map)),
+      routes: [for (final r in (j['routes'] as List? ?? const [])) TruckRoute.fromJson(Map<String, dynamic>.from(r as Map))],
+      schedule: sch == null ? null : Schedule.fromJson(Map<String, dynamic>.from(sch as Map)),
+      downloadedAt: downloadedAt,
+    );
+  }
+
+  /// ชุดข้อมูลที่เก็บไว้ในเครื่องล่าสุด (null ถ้ายังไม่เคยโหลด หรืออ่านไม่ได้)
+  static TruckBundle? cached() {
+    final raw = AppPrefs.instance.truckBundleJson;
+    final at = AppPrefs.instance.truckBundleAt;
+    if (raw == null || at == null) return null;
+    try {
+      return fromJson(Map<String, dynamic>.from(jsonDecode(raw) as Map), at);
+    } catch (_) {
+      return null;
+    }
+  }
 }
 
 /// อ่านข้อความจาก QR ของหน้า S11 (WT1:<รหัส 8 ตัว>) คืน null ถ้าไม่ใช่ QR ของแอป
@@ -41,6 +145,27 @@ abstract class TruckRepository {
   /// เครื่องนี้ยังผูกกับรถอยู่ไหม (null = หัวหน้างานยกเลิกแล้ว)
   /// โยน error ถ้าออฟไลน์ ให้ผู้เรียกใช้ค่าที่จำไว้แทน
   Future<TruckVehicle?> session();
+
+  /// โหลดชุดข้อมูลเส้นทางใหม่แล้วเก็บไว้ในเครื่อง
+  Future<TruckBundle> downloadBundle();
+}
+
+/// ผลตรวจสิทธิ์ตำแหน่ง
+enum LocationAccess { granted, denied, deniedForever }
+
+/// สิ่งที่ตรวจในเครื่องก่อนออกงาน (M2) แยกไว้เพื่อเทสต์ได้
+abstract class TruckChecks {
+  Future<LocationAccess> locationAccess({bool request = false});
+  Future<bool> gpsEnabled();
+
+  /// ความแม่น GPS ตอนนี้ (เมตร) หรือ null ถ้าหาตำแหน่งไม่ได้
+  Future<double?> gpsAccuracy();
+
+  /// แบตเตอรี่ (%) และกำลังชาร์จอยู่ไหม
+  Future<(int, bool)> battery();
+
+  Future<void> openLocationSettings();
+  Future<void> openAppSettings();
 }
 
 /// รหัสประจำเครื่อง (สุ่มครั้งแรกแล้วจำไว้) และรุ่นเครื่อง
@@ -93,8 +218,77 @@ class SupabaseTruckRepository implements TruckRepository {
       _pair('pair_device_code', {'p_plate': plate, 'p_code': code});
 
   @override
+  Future<TruckBundle> downloadBundle() async {
+    final r = await _db.rpc('truck_bundle', params: {'p_device_id': DeviceIdentity.id()});
+    final now = DateTime.now();
+    final map = Map<String, dynamic>.from(r as Map);
+    final b = TruckBundle.fromJson(map, now);
+    await AppPrefs.instance.setTruckBundle(jsonEncode(map), now);
+    return b;
+  }
+
+  @override
   Future<TruckVehicle?> session() async {
     final r = await _db.rpc('truck_session', params: {'p_device_id': DeviceIdentity.id(), 'p_app': appVersion});
     return r == null ? null : TruckVehicle.fromJson(Map<String, dynamic>.from(r as Map));
   }
+}
+
+class RealTruckChecks implements TruckChecks {
+  @override
+  Future<LocationAccess> locationAccess({bool request = false}) async {
+    try {
+      var p = await Geolocator.checkPermission();
+      if (request && p == LocationPermission.denied) p = await Geolocator.requestPermission();
+      return switch (p) {
+        LocationPermission.always || LocationPermission.whileInUse => LocationAccess.granted,
+        LocationPermission.deniedForever => LocationAccess.deniedForever,
+        _ => LocationAccess.denied,
+      };
+    } catch (_) {
+      return LocationAccess.denied;
+    }
+  }
+
+  @override
+  Future<bool> gpsEnabled() async {
+    try {
+      return await Geolocator.isLocationServiceEnabled();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<double?> gpsAccuracy() async {
+    try {
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.best,
+          timeLimit: Duration(seconds: 20),
+        ),
+      );
+      return pos.accuracy;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<(int, bool)> battery() async {
+    final b = Battery();
+    try {
+      final level = await b.batteryLevel;
+      final state = await b.batteryState;
+      return (level, state == BatteryState.charging || state == BatteryState.full);
+    } catch (_) {
+      return (100, false);
+    }
+  }
+
+  @override
+  Future<void> openLocationSettings() => Geolocator.openLocationSettings().then((_) {});
+
+  @override
+  Future<void> openAppSettings() => Geolocator.openAppSettings().then((_) {});
 }
