@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -41,17 +42,20 @@ class TruckBin {
   final double lng;
   final bool hasBin;
   final String? note;
-  final int? villageMoo;
+  final String? villageMoo;
+
+  /// รับได้ทั้งตัวเลขและข้อความ (คอลัมน์หมู่ในฐานข้อมูลเป็นข้อความ เช่น '5')
+  static num? _num(Object? v) => v is num ? v : num.tryParse('${v ?? ''}'.trim());
 
   static TruckBin fromJson(Map<String, dynamic> j) => TruckBin(
-        id: j['id'] as String,
-        code: j['code'] as String,
-        seq: (j['seq'] as num).toInt(),
-        lat: (j['lat'] as num).toDouble(),
-        lng: (j['lng'] as num).toDouble(),
+        id: '${j['id']}',
+        code: '${j['code']}',
+        seq: _num(j['seq'])?.toInt() ?? 0,
+        lat: _num(j['lat'])!.toDouble(),
+        lng: _num(j['lng'])!.toDouble(),
         hasBin: j['has_bin'] != false,
         note: j['note'] as String?,
-        villageMoo: (j['village_moo'] as num?)?.toInt(),
+        villageMoo: j['village_moo']?.toString(),
       );
 }
 
@@ -222,7 +226,13 @@ class SupabaseTruckRepository implements TruckRepository {
     final r = await _db.rpc('truck_bundle', params: {'p_device_id': DeviceIdentity.id()});
     final now = DateTime.now();
     final map = Map<String, dynamic>.from(r as Map);
-    final b = TruckBundle.fromJson(map, now);
+    final TruckBundle b;
+    try {
+      b = TruckBundle.fromJson(map, now);
+    } catch (e) {
+      debugPrint('truck_bundle อ่านข้อมูลไม่ได้: $e');
+      rethrow;
+    }
     await AppPrefs.instance.setTruckBundle(jsonEncode(map), now);
     return b;
   }

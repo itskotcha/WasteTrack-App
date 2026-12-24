@@ -439,7 +439,7 @@ class FakeTruckRepository implements TruckRepository {
           'name': 'วันที่ 1',
           'bins': [
             {'id': 'b1', 'code': 'D1-001', 'seq': 1, 'lat': 18.3, 'lng': 99.5},
-            {'id': 'b2', 'code': 'D1-002', 'seq': 2, 'lat': 18.31, 'lng': 99.51},
+            {'id': 'b2', 'code': 'D1-002', 'seq': 2, 'lat': 18.31, 'lng': 99.51, 'village_moo': '5'},
           ],
         },
         {'code': 'Day2', 'name': 'วันที่ 2', 'bins': []},

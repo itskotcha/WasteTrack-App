@@ -27,6 +27,14 @@ Future<void> _longPressSkip(WidgetTester tester) async {
 }
 
 void main() {
+  test('อ่านจุดได้ทั้งหมู่แบบข้อความและตัวเลข', () {
+    final b = TruckBin.fromJson({'id': 'x', 'code': 'A', 'seq': 3, 'lat': 18.3, 'lng': 99.5, 'village_moo': '5'});
+    expect(b.villageMoo, '5');
+    expect(TruckBin.fromJson({'id': 'x', 'code': 'A', 'seq': '4', 'lat': '18.3', 'lng': 99, 'village_moo': 7}).seq, 4);
+    expect(TruckBin.fromJson({'id': 'x', 'code': 'A', 'seq': 1, 'lat': 1, 'lng': 2, 'village_moo': 7}).villageMoo, '7');
+    expect(TruckBin.fromJson({'id': 'x', 'code': 'A', 'seq': 1, 'lat': 1, 'lng': 2, 'village_moo': null}).villageMoo, isNull);
+  });
+
   testWidgets('M2: ผ่านครบ 6 ข้อ โหลดเส้นทางเอง แล้วกดพร้อมออกงาน', (tester) async {
     final truck = FakeTruckRepository();
     await pumpWasteTrack(tester, prefs: _paired, truck: truck);

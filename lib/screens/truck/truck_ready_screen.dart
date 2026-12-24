@@ -122,7 +122,8 @@ class _TruckReadyScreenState extends State<TruckReadyScreen> with WidgetsBinding
     try {
       final b = await AppServices.instance.truck.downloadBundle();
       if (mounted) setState(() => _bundle = b);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('อัปเดตข้อมูลเส้นทางไม่ได้: $e');
       if (mounted) setState(() => _downloadError = 'อัปเดตไม่ได้ ตรวจสัญญาณแล้วลองใหม่');
     } finally {
       if (mounted) setState(() => _downloading = false);
