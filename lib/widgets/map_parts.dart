@@ -6,7 +6,9 @@ import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 import '../theme/theme_controller.dart';
 
-/// พื้นหลังแผนที่ (CARTO ตามโหมดสว่าง/มืดของแอป)
+/// พื้นหลังแผนที่ OpenStreetMap (โหมดมืดใช้ฟิลเตอร์ทำให้แผนที่มืด)
+///
+/// เดิมใช้ CARTO แต่ตอนนี้ CARTO บังคับใช้ API key แผนที่จึงขึ้น "API KEY REQUIRED"
 class AppMapTiles extends StatelessWidget {
   const AppMapTiles({super.key, this.satellite = false});
 
@@ -25,12 +27,10 @@ class AppMapTiles extends StatelessWidget {
     }
     final dark = ThemeScope.of(context).isDark;
     return TileLayer(
-      urlTemplate:
-          'https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'light_all'}/{z}/{x}/{y}{r}.png',
-      subdomains: const ['a', 'b', 'c', 'd'],
-      retinaMode: RetinaMode.isHighDensity(context),
+      urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
       userAgentPackageName: 'th.ac.rmutl.wastetrack',
-      maxNativeZoom: 20,
+      maxNativeZoom: 19,
+      tileBuilder: dark ? darkModeTileBuilder : null,
     );
   }
 }
@@ -47,7 +47,7 @@ class AppMapAttribution extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         color: context.colors.overlaySurface,
         child: Text(
-          '© OpenStreetMap · © CARTO',
+          '© OpenStreetMap contributors',
           style: AppText.caption.copyWith(fontSize: 9, color: context.colors.textSecondary),
         ),
       ),

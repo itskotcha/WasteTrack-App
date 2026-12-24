@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -34,6 +35,11 @@ class _BinEditScreenState extends State<BinEditScreen> {
   final _code = TextEditingController();
   final _note = TextEditingController();
   final _reason = TextEditingController();
+  final _lat = TextEditingController();
+  final _lng = TextEditingController();
+  final _latFocus = FocusNode();
+  final _lngFocus = FocusNode();
+  String? _coordError;
   late LatLng _position;
   late String _routeCode = widget.route.code;
   String? _moo;
@@ -66,7 +72,41 @@ class _BinEditScreenState extends State<BinEditScreen> {
       _moo = bins.isEmpty ? null : (bins.last.villageMoo ?? bins.last.villageMooGuess);
       _mooFromGuess = _moo != null;
     }
+    _writeCoords(_position);
     _loadLists();
+  }
+
+  /// เขียนพิกัดลงช่อง (ยกเว้นช่องที่ผู้ใช้กำลังพิมพ์อยู่)
+  void _writeCoords(LatLng p) {
+    if (!_latFocus.hasFocus) _lat.text = p.latitude.toStringAsFixed(6);
+    if (!_lngFocus.hasFocus) _lng.text = p.longitude.toStringAsFixed(6);
+  }
+
+  /// พิมพ์/วางพิกัด: รับ "18.885660, 99.164810" ในช่องเดียวได้ (คัดลอกจาก Google Maps)
+  void _onCoordTyped(String _) {
+    final pair = RegExp(r'^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$');
+    for (final c in [_lat, _lng]) {
+      final m = pair.firstMatch(c.text);
+      if (m != null) {
+        _lat.text = m.group(1)!;
+        _lng.text = m.group(2)!;
+        break;
+      }
+    }
+    final lat = double.tryParse(_lat.text.trim());
+    final lng = double.tryParse(_lng.text.trim());
+    if (lat == null || lng == null || lat.abs() > 90 || lng.abs() > 180) {
+      setState(() => _coordError = 'พิกัดไม่ถูกต้อง เช่น 19.846600, 99.211700');
+      return;
+    }
+    final p = LatLng(lat, lng);
+    setState(() {
+      _coordError = null;
+      _position = p;
+    });
+    if (AppServices.instance.showMap) {
+      _map.move(p, _map.camera.zoom);
+    }
   }
 
   Future<void> _loadLists() async {
@@ -86,6 +126,10 @@ class _BinEditScreenState extends State<BinEditScreen> {
     _code.dispose();
     _note.dispose();
     _reason.dispose();
+    _lat.dispose();
+    _lng.dispose();
+    _latFocus.dispose();
+    _lngFocus.dispose();
     super.dispose();
   }
 
@@ -99,7 +143,11 @@ class _BinEditScreenState extends State<BinEditScreen> {
     final p = await AppServices.instance.device.currentPosition();
     if (!mounted) return;
     if (p == null) return _snack('หาตำแหน่งไม่ได้ เปิด GPS แล้วลองใหม่');
-    setState(() => _position = p);
+    setState(() {
+      _position = p;
+      _coordError = null;
+    });
+    _writeCoords(p);
     if (AppServices.instance.showMap) _map.move(p, 19);
   }
 
@@ -177,6 +225,7 @@ class _BinEditScreenState extends State<BinEditScreen> {
   Future<void> _save() async {
     final code = _code.text.trim();
     if (code.isEmpty) return _snack('กรอกรหัสจุด');
+    if (_coordError != null) return _snack(_coordError!);
     setState(() => _busy = true);
     try {
       await AppServices.instance.routeAdmin.save(BinDraft(
@@ -252,7 +301,10 @@ class _BinEditScreenState extends State<BinEditScreen> {
                                 interactionOptions: const InteractionOptions(
                                   flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                                 ),
-                                onPositionChanged: (cam, _) => _position = cam.center,
+                                onPositionChanged: (cam, _) {
+                                  _position = cam.center;
+                                  _writeCoords(cam.center);
+                                },
                                 onMapEvent: (e) {
                                   if (e is MapEventMoveEnd) setState(() {});
                                 },
@@ -351,7 +403,45 @@ class _BinEditScreenState extends State<BinEditScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 4),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _Field(
+                    label: 'ละติจูด',
+                    child: _Input(
+                      key: const Key('lat-field'),
+                      controller: _lat,
+                      focusNode: _latFocus,
+                      numeric: true,
+                      onChanged: _onCoordTyped,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _Field(
+                    label: 'ลองจิจูด',
+                    child: _Input(
+                      key: const Key('lng-field'),
+                      controller: _lng,
+                      focusNode: _lngFocus,
+                      numeric: true,
+                      onChanged: _onCoordTyped,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                _coordError ?? 'แก้ตัวเลขแล้วหมุดย้ายตาม หรือวาง "ละติจูด, ลองจิจูด" จาก Google Maps ในช่องเดียวได้',
+                style: AppText.caption.copyWith(color: _coordError == null ? c.textSecondary : c.statusFailed),
+              ),
+            ),
+            const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -516,9 +606,19 @@ class _Field extends StatelessWidget {
 }
 
 class _Input extends StatelessWidget {
-  const _Input({super.key, required this.controller, this.hint});
+  const _Input({
+    super.key,
+    required this.controller,
+    this.hint,
+    this.focusNode,
+    this.numeric = false,
+    this.onChanged,
+  });
   final TextEditingController controller;
   final String? hint;
+  final FocusNode? focusNode;
+  final bool numeric;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -527,6 +627,10 @@ class _Input extends StatelessWidget {
         OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: col, width: w));
     return TextField(
       controller: controller,
+      focusNode: focusNode,
+      onChanged: onChanged,
+      keyboardType: numeric ? const TextInputType.numberWithOptions(decimal: true, signed: true) : null,
+      inputFormatters: numeric ? [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,\- ]'))] : null,
       style: AppText.body.copyWith(color: c.textPrimary),
       cursorColor: c.accentPrimary,
       decoration: InputDecoration(

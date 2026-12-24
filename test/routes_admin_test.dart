@@ -108,4 +108,27 @@ void main() {
     expect(find.text('ย้ายหมุด 14 ม.'), findsOneWidget);
     expect(find.text('โดย หัวหน้าฝ่าย (ทดสอบ)'), findsOneWidget);
   });
+
+  testWidgets('S19: แก้พิกัดด้วยตัวเลข และวางพิกัดคู่จาก Google Maps', (tester) async {
+    await _openDay2(tester);
+    await tester.tap(find.byKey(const ValueKey('bin-MK-02-001')));
+    await tester.pumpAndSettle();
+    expect(find.text('19.800000'), findsOneWidget);
+    expect(find.text('99.200000'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('lat-field')), '19.8x');
+    await tester.pump();
+    await tester.enterText(find.byKey(const Key('lat-field')), '');
+    await tester.pump();
+    expect(find.textContaining('พิกัดไม่ถูกต้อง'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('lat-field')), '19.846600, 99.211700');
+    await tester.pump();
+    expect(find.textContaining('พิกัดไม่ถูกต้อง'), findsNothing);
+    await tester.tap(find.byKey(const Key('save-bin')));
+    await tester.pumpAndSettle();
+    final d = _repo.last!;
+    expect(d.position.latitude, closeTo(19.8466, 1e-9));
+    expect(d.position.longitude, closeTo(99.2117, 1e-9));
+  });
 }

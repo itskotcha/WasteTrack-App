@@ -241,6 +241,7 @@ class FakeLocationRequestRepository implements LocationRequestRepository {
 /// เส้นทาง Day2 มี 4 จุด เรียงสลับกันอยู่ (MK-02-003 อยู่ไกลสุดแต่ลำดับ 2)
 class FakeRouteAdminRepository implements RouteAdminRepository {
   final calls = <String>[];
+  BinDraft? last;
 
   @override
   Future<List<RouteInfo>> routes() async => const [
@@ -262,6 +263,7 @@ class FakeRouteAdminRepository implements RouteAdminRepository {
 
   @override
   Future<String> save(BinDraft d) async {
+    last = d;
     calls.add('save ${d.id ?? 'new'} ${d.routeCode} ${d.code} moo=${d.villageMoo} note=${d.note} after=${d.afterSeq}');
     return d.id ?? 'new-id';
   }

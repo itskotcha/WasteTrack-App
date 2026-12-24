@@ -19,7 +19,7 @@ Future<void> showAboutAppSheet(BuildContext context) {
       SheetRow(
         icon: 'settings',
         iconColor: ctx.colors.accentPrimary,
-        title: 'เวอร์ชันต้นแบบ 0.9.0',
+        title: 'เวอร์ชันต้นแบบ 0.9.1',
         subtitle: 'โครงงานวิศวกรรมซอฟต์แวร์ มทร.ล้านนา',
       ),
     ],
