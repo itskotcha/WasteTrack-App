@@ -10,8 +10,9 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
-import '../../widgets/placeholder_screen.dart';
 import 'truck_day_screen.dart';
+import 'truck_round_screen.dart';
+import 'truck_summary_screen.dart';
 
 /// คำอธิบายเส้นทาง เช่น "หมู่ 1, 13, 10 · 206 จุด"
 String routeSummary(TruckRoute? r) {
@@ -26,13 +27,15 @@ String routeTitle(TruckBundle b, String code) {
   return r == null || r.name == code ? code : '${r.name} · $code';
 }
 
-/// เริ่มรอบเก็บ (M4 จะเพิ่มในขั้นถัดไป)
-void startRound(BuildContext context, TruckBundle b, TruckJob job, {bool trial = false}) {
-  Navigator.of(context).push(MaterialPageRoute(
-    builder: (_) => PlaceholderScreen(
-      title: trial ? 'เส้นทางทดลอง' : routeTitle(b, job.route),
-      description: 'แผนที่ระหว่างเก็บ (M4) จะเพิ่มในขั้นถัดไป',
-    ),
+/// เริ่มหรือเก็บต่อรอบของงานนี้ (M4) ถ้ารอบจบแล้วเปิดสรุป (M10)
+Future<void> startRound(BuildContext context, TruckBundle b, TruckJob job, {bool trial = false, DateTime? now}) async {
+  final s = await openRound(b, job, now ?? DateTime.now(), trial: trial);
+  if (!context.mounted) return;
+  final title = trial ? 'เส้นทางทดลอง' : routeTitle(b, job.route);
+  await Navigator.of(context).push(MaterialPageRoute(
+    builder: (_) => s.ended
+        ? TruckSummaryScreen(bundle: b, session: s, title: title)
+        : TruckRoundScreen(bundle: b, session: s, title: title),
   ));
 }
 
@@ -67,6 +70,11 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
     }
   }
 
+  Future<void> _start(TruckJob job, {bool trial = false}) async {
+    await startRound(context, _b, job, trial: trial, now: widget.now);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _changeDay() async {
     final started = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => TruckDayScreen(bundle: _b, now: widget.now)),
@@ -74,7 +82,7 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
     if (!mounted) return;
     setState(() {});
     final job = jobToday(_b, _now);
-    if (started == true && job != null) startRound(context, _b, job);
+    if (started == true && job != null) await _start(job);
   }
 
   /// locked = ยังกดเริ่มไม่ได้ เพราะต้องเก็บของวันนี้ (lockedBy) ให้เสร็จก่อน
@@ -150,7 +158,7 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
                         ? 'เก็บครบแล้ว · เปิดดู'
                         : 'เก็บต่อ',
             kind: first ? ButtonStyleKind.primary : ButtonStyleKind.secondary,
-            onPressed: lockedBy != null ? null : () => startRound(context, _b, job),
+            onPressed: lockedBy != null ? null : () => _start(job),
           ),
         ],
       ),
@@ -362,7 +370,7 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
                   alignment: Alignment.centerLeft,
                   child: InkWell(
                     key: const Key('trial-route'),
-                    onTap: () => startRound(context, _b, TruckJob(route: trial.code), trial: true),
+                    onTap: () => _start(TruckJob(route: trial.code), trial: true),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Row(

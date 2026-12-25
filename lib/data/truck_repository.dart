@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_version.dart';
 import 'admin_repository.dart';
+import 'round_engine.dart';
 import 'app_prefs.dart';
 
 /// รถที่เครื่องนี้ผูกอยู่
@@ -201,6 +202,12 @@ abstract class TruckRepository {
 
   /// โหลดชุดข้อมูลเส้นทางใหม่แล้วเก็บไว้ในเครื่อง
   Future<TruckBundle> downloadBundle();
+
+  /// ส่งข้อมูลรอบเก็บ (start / event / pos / end) ส่งซ้ำได้
+  Future<void> sync(List<Map<String, dynamic>> ops);
+
+  /// รอบล่าสุดของเส้นทางนี้ในวันทำงานนี้บนเซิร์ฟเวอร์ (ใช้ต่อรอบหลังติดตั้งแอปใหม่) null = ยังไม่มี
+  Future<Map<String, dynamic>?> roundState(String route, DateTime workDate, DateTime? makeupFor);
 }
 
 /// ผลตรวจสิทธิ์ตำแหน่ง
@@ -219,6 +226,9 @@ abstract class TruckChecks {
 
   Future<void> openLocationSettings();
   Future<void> openAppSettings();
+
+  /// ตำแหน่งต่อเนื่องระหว่างเก็บ
+  Stream<GpsFix> positions();
 }
 
 /// รหัสประจำเครื่อง (สุ่มครั้งแรกแล้วจำไว้) และรุ่นเครื่อง
@@ -287,6 +297,23 @@ class SupabaseTruckRepository implements TruckRepository {
   }
 
   @override
+  Future<void> sync(List<Map<String, dynamic>> ops) async {
+    await _db.rpc('truck_sync', params: {'p_device_id': DeviceIdentity.id(), 'p_ops': ops});
+  }
+
+  @override
+  Future<Map<String, dynamic>?> roundState(String route, DateTime workDate, DateTime? makeupFor) async {
+    String d(DateTime t) => '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+    final r = await _db.rpc('truck_round_state', params: {
+      'p_device_id': DeviceIdentity.id(),
+      'p_route': route,
+      'p_work_date': d(workDate),
+      'p_makeup_for': makeupFor == null ? null : d(makeupFor),
+    });
+    return r == null ? null : Map<String, dynamic>.from(r as Map);
+  }
+
+  @override
   Future<TruckVehicle?> session() async {
     final r = await _db.rpc('truck_session', params: {'p_device_id': DeviceIdentity.id(), 'p_app': appVersion});
     return r == null ? null : TruckVehicle.fromJson(Map<String, dynamic>.from(r as Map));
@@ -350,4 +377,19 @@ class RealTruckChecks implements TruckChecks {
 
   @override
   Future<void> openAppSettings() => Geolocator.openAppSettings().then((_) {});
+
+  @override
+  Stream<GpsFix> positions() => Geolocator.getPositionStream(
+        locationSettings: AndroidSettings(
+          accuracy: LocationAccuracy.best,
+          distanceFilter: 2,
+          intervalDuration: const Duration(seconds: 1),
+        ),
+      ).map((p) => GpsFix(
+            lat: p.latitude,
+            lng: p.longitude,
+            accuracy: p.accuracy,
+            speed: p.speed < 0 ? null : p.speed,
+            at: p.timestamp,
+          ));
 }

@@ -1,2 +1,2 @@
 /// เวอร์ชันแอป (ให้ตรงกับ version ใน pubspec.yaml)
-const appVersion = '0.16.1';
+const appVersion = '0.17.0';

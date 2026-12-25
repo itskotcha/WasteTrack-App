@@ -41,7 +41,7 @@ void main() {
     expect(find.text('รถ 82-1234'), findsOneWidget);
     expect(find.textContaining('ผ่านแล้ว 6 / 6'), findsOneWidget);
     expect(_inCheck('ความแม่น GPS', '±4 ม.'), findsOneWidget);
-    expect(_inCheck('ข้อมูลเส้นทางในเครื่อง', '4 เส้นทาง 3 จุด'), findsOneWidget);
+    expect(_inCheck('ข้อมูลเส้นทางในเครื่อง', '4 เส้นทาง 6 จุด'), findsOneWidget);
     expect(truck.calls, containsAll(['session', 'bundle']));
     expect(AppPrefs.instance.truckBundleJson, isNotNull);
 

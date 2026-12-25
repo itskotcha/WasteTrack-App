@@ -33,7 +33,7 @@ void main() {
     await _openToday(tester);
     expect(find.text('งานวันนี้'), findsOneWidget);
     expect(find.text('วันที่ 2 · Day2'), findsOneWidget);
-    expect(find.textContaining('หมู่ 6, 14, 9 · 0 จุด · เริ่ม 03:00'), findsOneWidget);
+    expect(find.textContaining('หมู่ 6, 14, 9 · 3 จุด · เริ่ม 03:00'), findsOneWidget);
     expect(find.byKey(const Key('makeup-note')), findsNothing);
     // ตารางวันถัดไป
     expect(find.text('วันที่ 3 · Day3'), findsOneWidget);
@@ -44,7 +44,7 @@ void main() {
     expect(find.text('ไม่ออกงาน'), findsNothing);
 
     await _tapKey(tester, const Key('start-round'));
-    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsOneWidget);
+    expect(find.byKey(const Key('round-status')), findsOneWidget);
   });
 
   testWidgets('M13: วันหยุด เลือกเก็บแทนวันที่ยังไม่ได้เก็บ พร้อมเหตุผล', (tester) async {
@@ -67,7 +67,7 @@ void main() {
     await _tapKey(tester, const ValueKey('reason-รถเสีย'));
     await _tapKey(tester, const Key('day-confirm'));
     // ไปหน้าเก็บ แล้วกลับมา M3
-    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsOneWidget);
+    expect(find.byKey(const Key('round-status')), findsOneWidget);
     await tester.tap(find.byTooltip('กลับ').last);
     await tester.pumpAndSettle();
     expect(find.text('วันที่ 3 · Day3'), findsWidgets);
@@ -113,7 +113,7 @@ void main() {
     // ยังเก็บ Day2 ไม่เสร็จ → เริ่มรอบที่ค้างไม่ได้
     expect(find.text('เริ่มได้เมื่อเก็บ Day2 เสร็จ'), findsOneWidget);
     await _tapKey(tester, const Key('start-makeup'));
-    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsNothing);
+    expect(find.byKey(const Key('round-status')), findsNothing);
 
     final jobs = jobsToday(TruckBundle.cached()!, DateTime.now());
     expect(jobs.map((j) => j.route), ['Day2', 'Day1']);
@@ -125,7 +125,7 @@ void main() {
     expect(find.text('เก็บครบแล้ว · เปิดดู'), findsOneWidget);
     expect(find.text('เริ่มเก็บ Day1'), findsOneWidget);
     await _tapKey(tester, const Key('start-makeup'));
-    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsOneWidget);
+    expect(find.byKey(const Key('round-status')), findsOneWidget);
   });
 
   testWidgets('M3: วันเสาร์/อาทิตย์ ไม่ออกงาน', (tester) async {

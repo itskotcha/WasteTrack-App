@@ -72,8 +72,14 @@ class AppPrefs {
     await _p.setString('truck_bundle_at', at.toIso8601String());
   }
 
-  /// ผลการเก็บที่ยังส่งไม่ได้ (คิวออฟไลน์ จะใช้ในหน้าระหว่างเก็บ)
-  int get truckPendingCount => _p.getStringList('truck_pending')?.length ?? 0;
+  /// ข้อมูลรอบเก็บที่ยังส่งไม่ได้ (คิวออฟไลน์ แต่ละรายการเป็น JSON)
+  List<String> get truckPending => _p.getStringList('truck_pending') ?? const [];
+  Future<void> setTruckPending(List<String> v) => _p.setStringList('truck_pending', v).then((_) {});
+  int get truckPendingCount => truckPending.length;
+
+  /// รอบเก็บในเครื่อง 7 วันล่าสุด (JSON)
+  String? get truckRounds => _p.getString('truck_rounds');
+  Future<void> setTruckRounds(String v) => _p.setString('truck_rounds', v).then((_) {});
 
   /// งานที่เลือกใน M13 (JSON พร้อมวันที่ ใช้ได้เฉพาะวันนั้น)
   String? get truckChoice => _p.getString('truck_choice');

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,7 @@ import 'package:wastetrack_app/data/location_request_repository.dart';
 import 'package:wastetrack_app/data/report_repository.dart';
 import 'package:wastetrack_app/data/route_admin_repository.dart';
 import 'package:wastetrack_app/data/supervisor_repository.dart';
+import 'package:wastetrack_app/data/round_engine.dart';
 import 'package:wastetrack_app/data/truck_repository.dart';
 import 'package:wastetrack_app/data/models.dart';
 import 'package:wastetrack_app/theme/theme_controller.dart';
@@ -441,6 +443,25 @@ class FakeTruckRepository implements TruckRepository {
   /// โหลดข้อมูลเส้นทางไม่ได้ (จำลองไม่มีสัญญาณ)
   bool bundleOffline = false;
 
+  /// ข้อมูลรอบเก็บที่ส่งขึ้นเซิร์ฟเวอร์แล้ว
+  final synced = <Map<String, dynamic>>[];
+
+  /// ส่งข้อมูลรอบเก็บไม่ได้ (จำลองไม่มีสัญญาณ)
+  bool syncOffline = false;
+
+  /// รอบที่มีอยู่บนเซิร์ฟเวอร์ (จำลองติดตั้งแอปใหม่แล้วกลับมาเก็บต่อ)
+  Map<String, dynamic>? serverRound;
+
+  @override
+  Future<void> sync(List<Map<String, dynamic>> ops) async {
+    if (syncOffline) throw Exception('offline');
+    synced.addAll(ops);
+  }
+
+  @override
+  Future<Map<String, dynamic>?> roundState(String route, DateTime workDate, DateTime? makeupFor) async =>
+      serverRound;
+
   /// วันนี้เป็นวันหยุดราชการ (Day2 ของวันนี้ไปเก็บต่อพรุ่งนี้)
   bool todayHoliday = false;
 
@@ -489,7 +510,17 @@ class FakeTruckRepository implements TruckRepository {
             {'id': 'b2', 'code': 'D1-002', 'seq': 2, 'lat': 18.31, 'lng': 99.51, 'village_moo': '5'},
           ],
         },
-        {'code': 'Day2', 'name': 'วันที่ 2', 'villages': '6, 14, 9', 'bins': []},
+        {
+          'code': 'Day2',
+          'name': 'วันที่ 2',
+          'villages': '6, 14, 9',
+          'bins': [
+            // D2-001 กับ D2-002 ห่างกันราว 6 ม. (เก็บพร้อมกันเป็นกลุ่มได้) D2-003 อยู่ไกลออกไป
+            {'id': 'b21', 'code': 'D2-001', 'seq': 1, 'lat': 18.40, 'lng': 99.40},
+            {'id': 'b22', 'code': 'D2-002', 'seq': 2, 'lat': 18.40005, 'lng': 99.40002},
+            {'id': 'b23', 'code': 'D2-003', 'seq': 3, 'lat': 18.41, 'lng': 99.41},
+          ],
+        },
         {
           'code': 'Day3',
           'name': 'วันที่ 3',
@@ -573,6 +604,15 @@ class FakeTruckChecks implements TruckChecks {
 
   @override
   Future<void> openAppSettings() async => openedSettings++;
+
+  final _fixes = StreamController<GpsFix>.broadcast();
+
+  @override
+  Stream<GpsFix> positions() => _fixes.stream;
+
+  /// จำลองตำแหน่งรถ
+  void emit(double lat, double lng, {double accuracy = 4}) =>
+      _fixes.add(GpsFix(lat: lat, lng: lng, accuracy: accuracy, at: DateTime.now()));
 }
 
 Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWasteTrack(

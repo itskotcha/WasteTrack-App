@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'app_prefs.dart';
+import 'round_engine.dart';
 import 'truck_repository.dart';
 
 DateTime dateOnly(DateTime t) => DateTime(t.year, t.month, t.day);
@@ -82,7 +83,9 @@ List<ScheduledDay> scheduleFor(TruckBundle b) {
 ScheduledDay? scheduledOn(TruckBundle b, DateTime day) =>
     scheduleFor(b).where((d) => sameDay(d.day, day)).firstOrNull;
 
+/// ความคืบหน้าของรอบ: ใช้ข้อมูลในเครื่องก่อน (อาจยังไม่ได้ส่ง) ไม่มีก็ใช้จากเซิร์ฟเวอร์
 DayProgress? progressFor(TruckBundle b, DateTime day, String route) =>
+    RoundStore.progress(b, day, route) ??
     b.progress.where((p) => sameDay(p.day, day) && p.route == route).firstOrNull;
 
 /// ตัวเลือกใน M13
