@@ -82,4 +82,12 @@ void main() {
     expect(truck.resolved, hasLength(1));
     expect(find.byKey(const ValueKey('repair-pin-127')), findsNothing);
   });
+
+  testWidgets('M3: ไม่มีงานก็ยังเห็นการ์ด และเข้า M11 ได้', (tester) async {
+    await pumpWasteTrack(tester, prefs: _paired, truck: FakeTruckRepository());
+    await _tapKey(tester, const Key('ready-go'));
+    expect(find.text('งานแก้ไขปัญหา · ไม่มีงานค้าง'), findsOneWidget);
+    await _tapKey(tester, const Key('repairs-card'));
+    expect(find.text('ไม่มีงานค้าง'), findsOneWidget);
+  });
 }

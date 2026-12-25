@@ -355,10 +355,10 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
                   ),
                 ),
               ),
-              if (_repairs.isNotEmpty) ...[
+              ...[
                 const SizedBox(height: 12),
                 Material(
-                  color: c.tintAccent,
+                  color: _repairs.isEmpty ? c.bgSurface : c.tintAccent,
                   borderRadius: BorderRadius.circular(16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -373,20 +373,26 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       child: Row(
                         children: [
-                          AppIcon('alert', size: 24, color: c.statusRequest),
+                          AppIcon('alert', size: 24, color: _repairs.isEmpty ? c.textSecondary : c.statusRequest),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('งานแก้ไขปัญหา ${_repairs.length} งาน',
+                                Text(
+                                    _repairs.isEmpty
+                                        ? 'งานแก้ไขปัญหา · ไม่มีงานค้าง'
+                                        : 'งานแก้ไขปัญหา ${_repairs.length} งาน',
+                                    key: const Key('repairs-title'),
                                     style: AppText.bodyStrong.copyWith(color: c.textPrimary)),
                                 Text('หัวหน้างานมอบหมายจากเรื่องแจ้ง · แตะเพื่อดู',
                                     style: AppText.caption.copyWith(color: c.textSecondary)),
                               ],
                             ),
                           ),
-                          Text('›', style: AppText.title.copyWith(color: c.statusRequest)),
+                          Text('›',
+                              style: AppText.title
+                                  .copyWith(color: _repairs.isEmpty ? c.textSecondary : c.statusRequest)),
                         ],
                       ),
                     ),
