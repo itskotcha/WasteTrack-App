@@ -173,6 +173,11 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
     });
     setState(() {
       _fix = fix;
+      if (_manual && _target != null) {
+        // แผงที่เปิดเองอัปเดตระยะตามตำแหน่งรถ
+        final b = _target!.bin;
+        _target = AlertTarget(bin: b, distance: distanceM(fix.lat, fix.lng, b.lat, b.lng), group: _target!.group);
+      }
       if (!_manual && !_s.paused) {
         _target = alertFor(_bins, _s, fix, cfg, dismissed: _dismissed);
         final id = _target?.bin.id;
@@ -719,7 +724,10 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
   Widget _panel(AppColors c, AlertTarget t) {
     final b = t.bin;
     final status = _s.statusOf(b.id);
-    final near = t.distance >= 0 && t.distance <= widget.bundle.settings.alertRadiusM;
+    final radius = widget.bundle.settings.alertRadiusM;
+    final near = t.distance >= 0 && t.distance <= radius;
+    // เส้นทางจริงบันทึกได้เฉพาะเมื่อรถอยู่ในรัศมีของจุด (เส้นทางทดลองกดได้ทุกที่ ไว้ฝึกใช้)
+    final canRecord = _s.trial || near;
     final parts = [
       'ลำดับที่ ${b.seq}',
       if (t.distance >= 0) 'ห่าง ${formatDistance(t.distance)}',
@@ -785,10 +793,24 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
                 onPressed: () => _record([b], MarkStatus.pending, undoable: false),
               ),
             ] else ...[
+              if (!canRecord) ...[
+                Container(
+                  key: const Key('too-far'),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(color: c.tintSkipped, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    t.distance < 0
+                        ? 'ยังไม่มีตำแหน่ง GPS บันทึกได้เมื่อรถอยู่ห่างจุดไม่เกิน $radius ม.'
+                        : 'อยู่ห่าง ${formatDistance(t.distance)} บันทึกได้เมื่อรถอยู่ห่างจุดไม่เกิน $radius ม.',
+                    style: AppText.label.copyWith(color: c.statusSkipped),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               AppButton(
                 key: const Key('mark-collected'),
                 label: 'เก็บแล้ว',
-                onPressed: () => _record([b], MarkStatus.collected),
+                onPressed: canRecord ? () => _record([b], MarkStatus.collected) : null,
               ),
               if (t.group.isNotEmpty) ...[
                 const SizedBox(height: 10),
@@ -797,7 +819,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
                   label: 'เก็บแล้วทั้งกลุ่ม ${t.group.length + 1} จุด '
                       '(${([b, ...t.group]..sort((x, y) => x.seq.compareTo(y.seq))).map((x) => x.seq).join(', ')})',
                   kind: ButtonStyleKind.secondary,
-                  onPressed: () => _record([b, ...t.group], MarkStatus.collected),
+                  onPressed: !canRecord ? null : () => _record([b, ...t.group], MarkStatus.collected),
                 ),
               ],
               const SizedBox(height: 10),
@@ -809,7 +831,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
                       label: 'เก็บไม่ได้',
                       kind: ButtonStyleKind.outline,
                       size: ButtonSize.medium,
-                      onPressed: () => _failReason(b),
+                      onPressed: !canRecord ? null : () => _failReason(b),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -819,7 +841,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
                       label: 'ข้ามจุด',
                       kind: ButtonStyleKind.outline,
                       size: ButtonSize.medium,
-                      onPressed: () => _record([b], MarkStatus.skipped),
+                      onPressed: !canRecord ? null : () => _record([b], MarkStatus.skipped),
                     ),
                   ),
                   const SizedBox(width: 8),

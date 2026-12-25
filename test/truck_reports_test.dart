@@ -29,7 +29,7 @@ Future<void> _gps(WidgetTester tester, FakeTruckChecks checks, double lat, doubl
 
 void main() {
   testWidgets('M8: รายการจุด ค้นหา กรอง แล้วแตะไปที่จุด', (tester) async {
-    await _startRound(tester);
+    final (_, checks) = await _startRound(tester);
     await _tapKey(tester, const Key('round-menu'));
     await _tapKey(tester, const Key('menu-list'));
     expect(find.text('รอเก็บ 3'), findsOneWidget);
@@ -40,7 +40,8 @@ void main() {
     await _tapKey(tester, const ValueKey('bin-row-D2-003'));
     expect(find.text('จุด D2-003'), findsOneWidget);
 
-    // เก็บแล้วหายจากตัวกรอง "รอเก็บ"
+    // เก็บแล้วหายจากตัวกรอง "รอเก็บ" (ต้องอยู่ในรัศมีก่อน)
+    await _gps(tester, checks, 18.41005, 99.41);
     await _tapKey(tester, const Key('mark-collected'));
     await _tapKey(tester, const Key('round-menu'));
     await _tapKey(tester, const Key('menu-list'));

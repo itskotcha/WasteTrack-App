@@ -119,8 +119,17 @@ void main() {
 
   testWidgets('M5: แตะหมุดเอง ข้ามจุด แล้วเลิกทำ · ไม่ใช่จุดนี้', (tester) async {
     final (_, checks) = await _startRound(tester);
+    // อยู่ไกล: เปิดดูได้ แต่บันทึกไม่ได้
     await _tapKey(tester, const ValueKey('pin-D2-003'));
     expect(find.text('จุด D2-003'), findsOneWidget);
+    expect(find.byKey(const Key('too-far')), findsOneWidget);
+    await _tapKey(tester, const Key('mark-skipped'));
+    expect(find.text('เหลือ 3 / 3 จุด'), findsOneWidget);
+    await _gps(tester, checks, 18.39, 99.39);
+    expect(find.textContaining('อยู่ห่าง 3.1 กม.'), findsOneWidget);
+    // เข้ามาในรัศมี: บันทึกได้
+    await _gps(tester, checks, 18.41005, 99.41);
+    expect(find.byKey(const Key('too-far')), findsNothing);
     await _tapKey(tester, const Key('mark-skipped'));
     expect(find.text('เหลือ 2 / 3 จุด'), findsOneWidget);
     await tester.tap(find.text('เลิกทำ'));
@@ -153,5 +162,16 @@ void main() {
     final (t, _) = await _startRound(tester, truck: truck);
     expect(find.text('เหลือ 2 / 3 จุด'), findsOneWidget);
     expect(t.synced.where((o) => o['op'] == 'start'), isEmpty);
+  });
+
+  testWidgets('เส้นทางทดลอง: บันทึกได้แม้ไม่อยู่ในรัศมี', (tester) async {
+    final checks = FakeTruckChecks();
+    await pumpWasteTrack(tester, prefs: _paired, truck: FakeTruckRepository(), checks: checks);
+    await _tapKey(tester, const Key('ready-go'));
+    await _tapKey(tester, const Key('trial-route'));
+    await _tapKey(tester, const ValueKey('pin-T01'));
+    expect(find.byKey(const Key('too-far')), findsNothing);
+    await _tapKey(tester, const Key('mark-collected'));
+    expect(find.text('เหลือ 0 / 1 จุด'), findsOneWidget);
   });
 }

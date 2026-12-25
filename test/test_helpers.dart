@@ -544,7 +544,13 @@ class FakeTruckRepository implements TruckRepository {
             {'id': 'b3', 'code': 'D3-001', 'seq': 1, 'lat': 18.2, 'lng': 99.4},
           ],
         },
-        {'code': 'TEST', 'name': 'ทดลอง', 'bins': []},
+        {
+          'code': 'TEST',
+          'name': 'ทดลอง',
+          'bins': [
+            {'id': 't1', 'code': 'T01', 'seq': 1, 'lat': 18.6, 'lng': 99.6},
+          ],
+        },
       ],
       'schedule': {
         'anchor': '2026-12-01',
