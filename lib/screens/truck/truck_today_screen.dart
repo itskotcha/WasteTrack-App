@@ -76,11 +76,16 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
   }
 
   Future<void> _changeDay() async {
-    final started = await Navigator.of(context).push<bool>(
+    final started = await Navigator.of(context).push<Object?>(
       MaterialPageRoute(builder: (_) => TruckDayScreen(bundle: _b, now: widget.now)),
     );
     if (!mounted) return;
     setState(() {});
+    if (started == TruckDayScreen.trial) {
+      final t = _b.routes.where((r) => r.code.toUpperCase() == 'TEST').firstOrNull;
+      if (t != null) await _start(TruckJob(route: t.code), trial: true);
+      return;
+    }
     final job = jobToday(_b, _now);
     if (started == true && job != null) await _start(job);
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wastetrack_app/data/app_prefs.dart';
+import 'package:wastetrack_app/data/round_engine.dart';
 import 'package:wastetrack_app/data/truck_plan.dart';
 import 'package:wastetrack_app/data/truck_repository.dart';
 
@@ -133,5 +134,24 @@ void main() {
     expect(find.text('วันนี้ไม่ออกงาน'), findsOneWidget);
     expect(find.textContaining('ไม่ใช่วันทำงาน'), findsOneWidget);
     expect(find.byKey(const Key('choose-makeup')), findsOneWidget);
+  });
+
+  testWidgets('M13: เลือกเส้นทางทดลอง เปิดรอบทดลองโดยไม่เปลี่ยนงานวันนี้', (tester) async {
+    await _openToday(tester);
+    await _tapKey(tester, const Key('change-day'));
+    expect(find.text('เส้นทางทดลอง · TEST'), findsOneWidget);
+    expect(find.textContaining('ฝึกใช้ ไม่นับในรายงาน'), findsOneWidget);
+    await _tapKey(tester, const ValueKey('day-option-5'));
+    expect(find.text('เหตุผล'), findsNothing);
+    expect(find.text('เริ่มเส้นทางทดลอง'), findsOneWidget);
+    await _tapKey(tester, const Key('day-confirm'));
+    expect(find.byKey(const Key('round-status')), findsOneWidget);
+    expect(find.text('เส้นทางทดลอง'), findsOneWidget);
+    expect(AppPrefs.instance.truckChoice, isNull);
+    expect(RoundStore.all().single.trial, isTrue);
+
+    await tester.tap(find.byTooltip('กลับ').last);
+    await tester.pumpAndSettle();
+    expect(find.text('วันที่ 2 · Day2'), findsOneWidget);
   });
 }

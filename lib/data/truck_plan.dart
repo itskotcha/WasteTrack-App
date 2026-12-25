@@ -89,7 +89,7 @@ DayProgress? progressFor(TruckBundle b, DateTime day, String route) =>
     b.progress.where((p) => sameDay(p.day, day) && p.route == route).firstOrNull;
 
 /// ตัวเลือกใน M13
-enum DayOptionKind { past, ahead, today }
+enum DayOptionKind { past, ahead, today, trial }
 
 class DayOption {
   const DayOption({

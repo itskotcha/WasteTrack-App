@@ -11,9 +11,12 @@ import '../../widgets/app_top_bar.dart';
 import 'truck_today_screen.dart';
 
 /// M13 · เลือกวันปฏิบัติงาน — วันหยุดราชการ/รถเสีย ต้องมาเก็บแทนรอบของวันอื่น
-/// คืนค่า true เมื่อกด "เริ่มงาน"
+/// คืนค่า true เมื่อกด "เริ่มงาน" หรือ [TruckDayScreen.trial] เมื่อเลือกเส้นทางทดลอง
 class TruckDayScreen extends StatefulWidget {
   const TruckDayScreen({super.key, required this.bundle, this.now});
+
+  /// ค่าที่ pop คืนเมื่อเลือกเส้นทางทดลอง
+  static const trial = 'trial';
 
   final TruckBundle bundle;
   final DateTime? now;
@@ -24,7 +27,12 @@ class TruckDayScreen extends StatefulWidget {
 
 class _TruckDayScreenState extends State<TruckDayScreen> {
   late final DateTime _now = widget.now ?? DateTime.now();
-  late final List<DayOption> _options = dayOptions(widget.bundle, _now);
+  /// เส้นทางทดลอง (TEST) ต่อท้ายรายการ ถ้ามีในเครื่อง
+  late final List<DayOption> _options = [
+    ...dayOptions(widget.bundle, _now),
+    for (final r in widget.bundle.routes)
+      if (r.code.toUpperCase() == 'TEST') DayOption(kind: DayOptionKind.trial, day: dateOnly(_now), route: r.code),
+  ];
   late final ScheduledDay? _today = scheduledOn(widget.bundle, _now);
   late int _selected;
   late String _reason;
@@ -33,7 +41,7 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
   void initState() {
     super.initState();
     final chosen = ChosenJob.load(_now);
-    final todayIndex = _options.length - 1;
+    final todayIndex = _options.indexWhere((o) => o.kind == DayOptionKind.today);
     int pick = todayIndex;
     if (chosen != null && chosen.makeupFor != null) {
       final i = _options.indexWhere((o) => o.kind != DayOptionKind.today && sameDay(o.day, chosen.makeupFor!));
@@ -50,6 +58,7 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
   DayOption get _opt => _options[_selected];
 
   String _title(DayOption o) {
+    if (o.kind == DayOptionKind.trial) return 'เส้นทางทดลอง · ${o.route}';
     if (o.kind == DayOptionKind.today) {
       if (o.route != null) return 'ตามตารางวันนี้ · ${o.route}';
       if (_today?.holiday ?? false) return 'ตามตารางวันนี้ · งดเก็บ';
@@ -62,6 +71,8 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
 
   (String, bool) _subtitle(DayOption o) {
     switch (o.kind) {
+      case DayOptionKind.trial:
+        return ('ฝึกใช้ ไม่นับในรายงาน · ${widget.bundle.route(o.route!)?.bins.length ?? 0} จุด', false);
       case DayOptionKind.today:
         return o.route == null ? ('ไม่ออกงาน', false) : (routeSummary(widget.bundle.route(o.route!)), false);
       case DayOptionKind.ahead:
@@ -85,6 +96,11 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
 
   Future<void> _confirm() async {
     final o = _opt;
+    if (o.kind == DayOptionKind.trial) {
+      // ไม่เปลี่ยนงานของวันนี้ แค่เปิดรอบทดลอง
+      Navigator.of(context).pop(TruckDayScreen.trial);
+      return;
+    }
     if (o.kind == DayOptionKind.today) {
       await ChosenJob.save(_now, null);
     } else {
@@ -188,7 +204,7 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
                 ],
               ),
             ),
-            if (o.kind != DayOptionKind.today) ...[
+            if (o.kind != DayOptionKind.today && o.kind != DayOptionKind.trial) ...[
               const SizedBox(height: 20),
               Text('เหตุผล', style: AppText.label.copyWith(color: c.textSecondary)),
               const SizedBox(height: 8),
@@ -224,7 +240,11 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
         children: [
           AppButton(
             key: const Key('day-confirm'),
-            label: o.route == null ? 'ไม่ออกงานวันนี้' : 'เริ่มงาน ${o.route}',
+            label: o.kind == DayOptionKind.trial
+                ? 'เริ่มเส้นทางทดลอง'
+                : o.route == null
+                    ? 'ไม่ออกงานวันนี้'
+                    : 'เริ่มงาน ${o.route}',
             kind: o.route == null ? ButtonStyleKind.secondary : ButtonStyleKind.primary,
             onPressed: _confirm,
           ),
