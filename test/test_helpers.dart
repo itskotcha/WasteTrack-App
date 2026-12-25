@@ -361,18 +361,35 @@ class FakeAdminRepository implements AdminRepository {
 
   @override
   Future<Schedule> schedule(DateTime from, DateTime to) async => Schedule(
-        anchor: DateTime(2026, 12, 1),
+        anchor: DateTime(2026, 11, 30),
         routes: const ['Day1', 'Day2', 'Day3', 'Day4', 'Day5'],
         startTime: '03:00',
+        workWeekdays: workWeekdays,
         days: [
           for (var i = 0; i < 7; i++)
-            from.add(Duration(days: i)).day == 26
-                ? ScheduleDay(day: from.add(Duration(days: i)), holiday: true, holidayName: 'ทดสอบ')
-                : ScheduleDay(day: from.add(Duration(days: i)), jobs: [
-                    ScheduleJob(vehicleKey: 'v1', plate: '82-1234', route: 'Day${i % 5 + 1}'),
-                  ]),
+            () {
+              final day = from.add(Duration(days: i));
+              if (!workWeekdays.contains(day.weekday)) return ScheduleDay(day: day, off: true);
+              if (day.weekday == 1) {
+                // วันจันทร์เป็นวันหยุดราชการ → Day1 ไปเก็บต่อวันอังคาร
+                return ScheduleDay(day: day, holiday: true, holidayName: 'ทดสอบ', deferred: [
+                  DeferredJob(vehicleKey: 'v1', route: 'Day1', toDay: day.add(const Duration(days: 1))),
+                ]);
+              }
+              return ScheduleDay(day: day, jobs: [
+                ScheduleJob(
+                  vehicleKey: 'v1',
+                  plate: '82-1234',
+                  route: 'Day${i % 5 + 1}',
+                  makeupRoute: day.weekday == 2 ? 'Day1' : null,
+                  makeupFor: day.weekday == 2 ? day.subtract(const Duration(days: 1)) : null,
+                ),
+              ]);
+            }(),
         ],
       );
+
+  List<int> workWeekdays = [1, 2, 3, 4, 5];
 
   @override
   Future<void> setHoliday(DateTime day, {String? name, required bool on}) async =>
@@ -383,8 +400,8 @@ class FakeAdminRepository implements AdminRepository {
       calls.add('override ${day.day} $vehicleKey $route');
 
   @override
-  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime}) async =>
-      calls.add('rotation ${anchor.day} $startTime');
+  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime, List<int>? workWeekdays}) async =>
+      calls.add('rotation ${anchor.day} $startTime${workWeekdays == null ? '' : ' $workWeekdays'}');
 
   @override
   Future<List<EditLogEntry>> recentEdits() async => [
@@ -424,8 +441,17 @@ class FakeTruckRepository implements TruckRepository {
   /// โหลดข้อมูลเส้นทางไม่ได้ (จำลองไม่มีสัญญาณ)
   bool bundleOffline = false;
 
-  /// วันนี้เป็นวันหยุด (งดเก็บ) ตามตารางงาน
+  /// วันนี้เป็นวันหยุดราชการ (Day2 ของวันนี้ไปเก็บต่อพรุ่งนี้)
   bool todayHoliday = false;
+
+  /// วันนี้ไม่ใช่วันทำงาน (ศุกร์/อาทิตย์)
+  bool todayOff = false;
+
+  /// วันนี้มีรอบค้างจากวันหยุดเมื่อวาน (Day1) ต้องเก็บต่อ
+  bool todayMakeup = false;
+
+  /// เก็บของวันนี้ (Day2) เสร็จแล้ว
+  bool todayDone = false;
 
   @override
   Future<TruckBundle> downloadBundle() async {
@@ -437,11 +463,17 @@ class FakeTruckRepository implements TruckRepository {
       return '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
     }
 
-    Map<String, dynamic> job(int offset, String route) => {
+    Map<String, dynamic> job(int offset, String route, {String? makeup, int? makeupFor}) => {
           'day': d(offset),
           'holiday': false,
           'jobs': [
-            {'vehicle_key': 'v1', 'plate': '82-1234', 'route': route, 'override': false},
+            {
+              'vehicle_key': 'v1',
+              'plate': '82-1234',
+              'route': route,
+              'override': false,
+              if (makeup != null) 'makeup': {'route': makeup, 'for_day': d(makeupFor!)},
+            },
           ],
         };
     final json = {
@@ -474,13 +506,29 @@ class FakeTruckRepository implements TruckRepository {
         'days': [
           job(-2, 'Day1'),
           job(-1, 'Day3'),
-          if (todayHoliday) {'day': d(0), 'holiday': true, 'holiday_name': 'วันหยุดทดสอบ', 'jobs': []} else job(0, 'Day2'),
-          job(1, 'Day3'),
+          if (todayHoliday)
+            {
+              'day': d(0),
+              'holiday': true,
+              'holiday_name': 'วันหยุดทดสอบ',
+              'jobs': [],
+              'deferred': [
+                {'vehicle_key': 'v1', 'route': 'Day2', 'to_day': d(1)},
+              ],
+            }
+          else if (todayOff)
+            {'day': d(0), 'off': true, 'jobs': []}
+          else if (todayMakeup)
+            job(0, 'Day2', makeup: 'Day1', makeupFor: -1)
+          else
+            job(0, 'Day2'),
+          if (todayHoliday) job(1, 'Day3', makeup: 'Day2', makeupFor: 0) else job(1, 'Day3'),
           job(2, 'Day1'),
         ],
       },
       'progress': [
         {'day': d(-2), 'route': 'Day1', 'total': 2, 'collected': 2, 'ended': true},
+        if (todayDone) {'day': d(0), 'route': 'Day2', 'total': 0, 'collected': 0, 'ended': true},
       ],
     };
     await AppPrefs.instance.setTruckBundle(jsonEncode(json), now);

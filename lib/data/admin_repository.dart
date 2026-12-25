@@ -128,37 +128,81 @@ class EditLogEntry {
 }
 
 /// S10 · งานของรถหนึ่งคันในหนึ่งวัน
+/// makeupRoute/makeupFor = รอบที่ค้างจากวันหยุดราชการ เก็บต่อหลังเก็บของวันนี้เสร็จ
 class ScheduleJob {
-  const ScheduleJob({required this.vehicleKey, required this.route, this.plate, this.override = false});
+  const ScheduleJob({
+    required this.vehicleKey,
+    required this.route,
+    this.plate,
+    this.override = false,
+    this.makeupRoute,
+    this.makeupFor,
+  });
   final String vehicleKey; // vehicles.id หรือ '*' (ยังไม่มีรถ)
   final String? plate;
   final String route;
   final bool override;
+  final String? makeupRoute;
+  final DateTime? makeupFor;
+}
+
+/// รอบของวันหยุดราชการที่ค้างไว้ และวันที่จะไปเก็บ
+class DeferredJob {
+  const DeferredJob({required this.vehicleKey, required this.route, this.toDay});
+  final String vehicleKey;
+  final String route;
+  final DateTime? toDay;
 }
 
 class ScheduleDay {
-  const ScheduleDay({required this.day, this.holiday = false, this.holidayName, this.jobs = const []});
+  const ScheduleDay({
+    required this.day,
+    this.off = false,
+    this.holiday = false,
+    this.holidayName,
+    this.jobs = const [],
+    this.deferred = const [],
+  });
   final DateTime day;
+
+  /// ไม่ใช่วันทำงาน (เสาร์ อาทิตย์)
+  final bool off;
   final bool holiday;
   final String? holidayName;
   final List<ScheduleJob> jobs;
+  final List<DeferredJob> deferred;
 }
 
+DateTime? _date(Object? v) => v == null ? null : DateTime.tryParse('$v');
+
 class Schedule {
-  const Schedule({required this.anchor, required this.routes, required this.startTime, required this.days});
+  const Schedule({
+    required this.anchor,
+    required this.routes,
+    required this.startTime,
+    required this.days,
+    this.workWeekdays = const [1, 2, 3, 4, 5],
+  });
   final DateTime anchor;
   final List<String> routes;
   final String startTime;
   final List<ScheduleDay> days;
 
+  /// วันทำงาน (1 = จันทร์ … 7 = อาทิตย์)
+  final List<int> workWeekdays;
+
   factory Schedule.fromJson(Map<String, dynamic> j) => Schedule(
         anchor: DateTime.parse(j['anchor'] as String),
         routes: [for (final r in (j['routes'] as List? ?? const [])) '$r'],
         startTime: (j['start_time'] as String?) ?? '03:00',
+        workWeekdays: j['work_weekdays'] == null
+            ? const [1, 2, 3, 4, 5]
+            : [for (final w in j['work_weekdays'] as List) (w as num).toInt()],
         days: [
           for (final d in (j['days'] as List? ?? const []))
             ScheduleDay(
               day: DateTime.parse(d['day'] as String),
+              off: d['off'] == true,
               holiday: d['holiday'] == true,
               holidayName: d['holiday_name'] as String?,
               jobs: [
@@ -168,6 +212,16 @@ class Schedule {
                     plate: x['plate'] as String?,
                     route: x['route'] as String,
                     override: x['override'] == true,
+                    makeupRoute: (x['makeup'] as Map?)?['route'] as String?,
+                    makeupFor: _date((x['makeup'] as Map?)?['for_day']),
+                  ),
+              ],
+              deferred: [
+                for (final x in (d['deferred'] as List? ?? const []))
+                  DeferredJob(
+                    vehicleKey: x['vehicle_key'] as String,
+                    route: x['route'] as String,
+                    toDay: _date(x['to_day']),
                   ),
               ],
             ),
@@ -188,7 +242,7 @@ abstract class AdminRepository {
 
   /// route = null คือกลับไปใช้รอบประจำ
   Future<void> setOverride(DateTime day, String vehicleKey, String? route);
-  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime});
+  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime, List<int>? workWeekdays});
 }
 
 String _day(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -264,9 +318,13 @@ class SupabaseAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime}) async {
+  Future<void> saveScheduleConfig({required DateTime anchor, required String startTime, List<int>? workWeekdays}) async {
     await Backend.client.rpc('save_app_settings', params: {
-      'p': {'schedule_anchor': _day(anchor), 'schedule_start': startTime},
+      'p': {
+        'schedule_anchor': _day(anchor),
+        'schedule_start': startTime,
+        if (workWeekdays != null) 'work_weekdays': workWeekdays,
+      },
     });
   }
 }

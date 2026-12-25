@@ -88,11 +88,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('next-week')));
     await tester.pumpAndSettle();
 
-    // แตะวันแรกของสัปดาห์ -> งดเก็บ
-    final firstLabel = find.byWidgetPredicate(
+    // เสาร์ อาทิตย์ ไม่ออกงาน · จันทร์เป็นวันหยุดราชการ Day1 ไปเก็บต่อวันอังคาร
+    expect(find.text('ไม่ออกงาน'), findsNWidgets(2));
+    expect(find.textContaining('Day1 ไปเก็บต่อ'), findsOneWidget);
+    expect(find.textContaining('+ Day1 (ของ จ.'), findsOneWidget);
+
+    // แตะวันอังคาร -> ตั้งวันหยุดราชการ
+    final tuesday = find.byWidgetPredicate(
       (w) => w.key is ValueKey && '${(w.key! as ValueKey).value}'.startsWith('day-label-'),
-    ).first;
-    await tester.tap(firstLabel);
+    ).at(1);
+    await tester.tap(tuesday);
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('holiday-name')), 'วันหยุดชดเชย');
     await tester.tap(find.byKey(const Key('holiday-ok')));
@@ -109,5 +114,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('pick-Day5')));
     await tester.pumpAndSettle();
     expect(_repo.calls.last, endsWith(' v1 Day5'));
+
+    // เปิดวันเสาร์เป็นวันทำงาน
+    await tester.ensureVisible(find.byKey(const ValueKey('workday-6')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('workday-6')));
+    await tester.pumpAndSettle();
+    expect(_repo.calls.last, endsWith('[1, 2, 3, 4, 5, 6]'));
   });
 }

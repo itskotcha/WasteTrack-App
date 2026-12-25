@@ -52,7 +52,8 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
   String _title(DayOption o) {
     if (o.kind == DayOptionKind.today) {
       if (o.route != null) return 'ตามตารางวันนี้ · ${o.route}';
-      return (_today?.holiday ?? false) ? 'ตามตารางวันนี้ · งดเก็บ' : 'ตามตารางวันนี้ · ไม่มีรอบ';
+      if (_today?.holiday ?? false) return 'ตามตารางวันนี้ · งดเก็บ';
+      return (_today?.off ?? false) ? 'ตามตารางวันนี้ · ไม่ออกงาน' : 'ตามตารางวันนี้ · ไม่มีรอบ';
     }
     final r = widget.bundle.route(o.route!);
     final name = r == null || r.name == o.route ? '' : ' · ${r.name}';
@@ -67,7 +68,14 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
         return ('ล่วงหน้า (ตามตาราง)', false);
       case DayOptionKind.past:
         final p = o.progress;
-        if (p == null) return ('ยังไม่ได้เก็บ', true);
+        if (p == null) {
+          if (!o.holiday) return ('ยังไม่ได้เก็บ', true);
+          final to = o.deferredTo;
+          final planned = to != null && !to.isBefore(dateOnly(_now))
+              ? ' · ตามตารางเก็บต่อ ${sameDay(to, _now) ? 'วันนี้' : ThaiFormat.shortDay(to)}'
+              : '';
+          return ('วันหยุดราชการ · ยังไม่ได้เก็บ$planned', true);
+        }
         final made = p.makeupOn == null ? '' : ' · เก็บแทนเมื่อ ${ThaiFormat.shortDay(p.makeupOn!)}';
         return p.complete
             ? ('เก็บแล้ว ${p.collected}/${p.total}$made', false)
@@ -90,7 +98,7 @@ class _TruckDayScreenState extends State<TruckDayScreen> {
     final c = context.colors;
     final todayRoute = _today?.route;
     final banner = todayRoute == null
-        ? 'วันนี้ ${ThaiFormat.shortDay(_now)} ไม่มีรอบตามตาราง'
+        ? 'วันนี้ ${ThaiFormat.shortDay(_now)} ${(_today?.off ?? false) ? 'ไม่ใช่วันทำงาน' : 'ไม่มีรอบตามตาราง'}'
             '${(_today?.holiday ?? false) && _today?.holidayName != null ? ' (${_today!.holidayName})' : ''}'
             ' เลือกได้ว่าจะเก็บแทนวันไหน'
         : 'วันนี้ตามตารางเก็บ $todayRoute ถ้าต้องเก็บแทนรอบของวันอื่น เลือกด้านล่าง';

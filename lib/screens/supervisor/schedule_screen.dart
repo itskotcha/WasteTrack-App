@@ -78,6 +78,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Future<String?> _askName() => showDialog<String>(context: context, builder: (_) => const _HolidayDialog());
 
   Future<void> _tapDay(ScheduleDay d) async {
+    if (d.off && !d.holiday) {
+      _snack('${_label(d.day)} ไม่ใช่วันทำงาน ไม่ต้องตั้งงดเก็บ');
+      return;
+    }
     if (d.holiday) {
       final ok = await showAppSheet<bool>(
         context,
@@ -87,7 +91,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             key: const Key('unset-holiday'),
             divider: false,
             title: 'ยกเลิกงดเก็บ',
-            subtitle: 'กลับมาเก็บตามรอบประจำ เส้นทางวันถัดไปจะเลื่อนกลับ',
+            subtitle: 'กลับมาเก็บตามตาราง และไม่ต้องเก็บรอบนี้ต่อในวันถัดไป',
             onTap: () => Navigator.of(ctx).pop(true),
           ),
         ],
@@ -153,6 +157,25 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     await _run(
       () => AppServices.instance.admin.saveScheduleConfig(anchor: anchor, startTime: hhmm),
       'บันทึกรอบประจำไม่สำเร็จ',
+    );
+  }
+
+  Future<void> _toggleWorkday(int w) async {
+    final d = _data;
+    if (d == null) return;
+    final next = {...d.workWeekdays};
+    if (!next.remove(w)) next.add(w);
+    if (next.isEmpty) {
+      _snack('ต้องมีวันทำงานอย่างน้อย 1 วัน');
+      return;
+    }
+    await _run(
+      () => AppServices.instance.admin.saveScheduleConfig(
+        anchor: d.anchor,
+        startTime: d.startTime,
+        workWeekdays: next.toList()..sort(),
+      ),
+      'บันทึกวันทำงานไม่สำเร็จ',
     );
   }
 
@@ -235,7 +258,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              Text('แตะวันที่เพื่องดเก็บ · แตะเส้นทางเพื่อเปลี่ยนเฉพาะวันนั้น',
+              Text('แตะวันที่เพื่อตั้งวันหยุดราชการ · แตะเส้นทางเพื่อเปลี่ยนเฉพาะวันนั้น',
                   style: AppText.caption.copyWith(color: c.textSecondary)),
               const SizedBox(height: 12),
               Container(
@@ -247,11 +270,35 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     Text('รอบประจำ', style: AppText.headline.copyWith(color: c.textPrimary)),
                     const SizedBox(height: 4),
                     Text(
-                      'วน ${d.routes.isEmpty ? '-' : '${d.routes.first} → ${d.routes.last}'} ทุก ${d.routes.length} วันทำงาน · '
-                      'เริ่ม ${d.startTime} · ${d.routes.isEmpty ? '' : d.routes.first} เริ่มนับ ${ThaiFormat.date(d.anchor)} · '
-                      'วันงดเก็บไม่นับ เส้นทางเลื่อนไปวันถัดไป',
+                      'วน ${d.routes.isEmpty ? '-' : '${d.routes.first} → ${d.routes.last}'} ตามวันทำงาน · '
+                      '${d.routes.isEmpty ? '' : d.routes.first} เริ่มนับ ${ThaiFormat.shortDay(d.anchor)} ${d.anchor.year + 543} · '
+                      'เริ่ม ${d.startTime}\n'
+                      'วันหยุดราชการ: เส้นทางวันอื่นไม่เลื่อน วันทำงานถัดไปเก็บของวันตัวเองก่อน แล้วเก็บของวันหยุดต่อ (วันละ 1 รอบ)',
                       key: const Key('rotation-text'),
                       style: AppText.caption.copyWith(color: c.textSecondary),
+                    ),
+                    const SizedBox(height: 12),
+                    Text('วันทำงาน', style: AppText.label.copyWith(color: c.textSecondary)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (var w = 1; w <= 7; w++)
+                          FilterChip(
+                            key: ValueKey('workday-$w'),
+                            label: Text(_wd[w - 1]),
+                            selected: d.workWeekdays.contains(w),
+                            showCheckmark: false,
+                            labelStyle: AppText.label.copyWith(
+                                color: d.workWeekdays.contains(w) ? c.accentPrimary : c.textSecondary),
+                            selectedColor: c.tintAccent,
+                            backgroundColor: c.bgSubtle,
+                            side: BorderSide.none,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+                            onSelected: (_) => _toggleWorkday(w),
+                          ),
+                      ],
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -311,10 +358,23 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ),
           ),
           Expanded(
-            child: d.holiday
-                ? Text(
-                    'งดเก็บ${d.holidayName == null ? '' : ' · ${d.holidayName}'}',
-                    style: AppText.body.copyWith(color: c.statusSkipped),
+            child: d.off && !d.holiday
+                ? Text('ไม่ออกงาน', style: AppText.body.copyWith(color: c.textSecondary))
+                : d.holiday
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'งดเก็บ${d.holidayName == null ? '' : ' · ${d.holidayName}'}',
+                        style: AppText.body.copyWith(color: c.statusSkipped),
+                      ),
+                      for (final x in d.deferred)
+                        Text(
+                          '${x.route} ไปเก็บต่อ${x.toDay == null ? 'วันทำงานถัดไป' : ' ${ThaiFormat.shortDay(x.toDay!)}'}',
+                          key: ValueKey('deferred-${d.day.day}'),
+                          style: AppText.caption.copyWith(color: c.textSecondary),
+                        ),
+                    ],
                   )
                 : Wrap(
                     spacing: 6,
@@ -336,6 +396,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                               children: [
                                 Text(j.plate ?? 'ทุกรถ', style: AppText.caption.copyWith(color: c.textSecondary)),
                                 Text(j.route, style: AppText.bodyStrong.copyWith(color: c.textPrimary)),
+                                if (j.makeupRoute != null)
+                                  Text(
+                                    '+ ${j.makeupRoute}${j.makeupFor == null ? '' : ' (ของ ${ThaiFormat.shortDay(j.makeupFor!).split(' ').take(2).join(' ')})'}',
+                                    key: ValueKey('makeup-${d.day.day}'),
+                                    style: AppText.caption.copyWith(color: c.statusSkipped),
+                                  ),
                               ],
                             ),
                           ),

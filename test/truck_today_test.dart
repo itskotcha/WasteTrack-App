@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wastetrack_app/data/app_prefs.dart';
 import 'package:wastetrack_app/data/truck_plan.dart';
+import 'package:wastetrack_app/data/truck_repository.dart';
 
 import 'test_helpers.dart';
 
@@ -15,8 +16,13 @@ Future<void> _tapKey(WidgetTester tester, Key key) async {
 }
 
 /// เปิดแอป → M2 ผ่านครบ → M3
-Future<FakeTruckRepository> _openToday(WidgetTester tester, {bool holiday = false}) async {
-  final truck = FakeTruckRepository()..todayHoliday = holiday;
+Future<FakeTruckRepository> _openToday(WidgetTester tester,
+    {bool holiday = false, bool off = false, bool makeup = false, bool done = false}) async {
+  final truck = FakeTruckRepository()
+    ..todayHoliday = holiday
+    ..todayOff = off
+    ..todayMakeup = makeup
+    ..todayDone = done;
   await pumpWasteTrack(tester, prefs: _paired, truck: truck);
   await _tapKey(tester, const Key('ready-go'));
   return truck;
@@ -41,8 +47,10 @@ void main() {
   testWidgets('M13: วันหยุด เลือกเก็บแทนวันที่ยังไม่ได้เก็บ พร้อมเหตุผล', (tester) async {
     await _openToday(tester, holiday: true);
     expect(find.text('วันนี้งดเก็บ'), findsOneWidget);
-    expect(find.text('วันหยุดทดสอบ'), findsOneWidget);
+    expect(find.textContaining('วันหยุดทดสอบ · Day2 ไปเก็บต่อ'), findsOneWidget);
     expect(find.byKey(const Key('start-round')), findsNothing);
+    // ตารางสัปดาห์: พรุ่งนี้เก็บ Day3 แล้วต่อด้วย Day2 ของวันนี้
+    expect(find.textContaining('+ Day2 ของ'), findsOneWidget);
 
     await _tapKey(tester, const Key('choose-makeup'));
     expect(find.textContaining('ไม่มีรอบตามตาราง (วันหยุดทดสอบ)'), findsOneWidget);
@@ -89,5 +97,38 @@ void main() {
     await ChosenJob.save(DateTime.now().subtract(const Duration(days: 1)),
         TruckJob(route: 'Day1', makeupFor: DateTime(2026, 1, 1), reason: 'อื่น ๆ'));
     expect(ChosenJob.load(DateTime.now()), isNull);
+  });
+
+  testWidgets('M3: วันหยุดเมื่อวาน เก็บของวันนี้ก่อน แล้วต่อด้วยรอบที่ค้าง', (tester) async {
+    await _openToday(tester, makeup: true);
+    expect(find.byKey(const Key('today-job')), findsOneWidget);
+    expect(find.text('วันที่ 2 · Day2'), findsOneWidget);
+    expect(find.byKey(const Key('makeup-job')), findsOneWidget);
+    expect(find.text('วันที่ 1 · Day1'), findsWidgets);
+    expect(find.textContaining('ต่อด้วยรอบของ'), findsOneWidget);
+    expect(find.textContaining('ชดเชยวันหยุดราชการ'), findsOneWidget);
+    // ยังเก็บ Day2 ไม่เสร็จ → เริ่มรอบที่ค้างไม่ได้
+    expect(find.text('เริ่มได้เมื่อเก็บ Day2 เสร็จ'), findsOneWidget);
+    await _tapKey(tester, const Key('start-makeup'));
+    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsNothing);
+
+    final jobs = jobsToday(TruckBundle.cached()!, DateTime.now());
+    expect(jobs.map((j) => j.route), ['Day2', 'Day1']);
+    expect(jobs[1].reason, holidayReason);
+  });
+
+  testWidgets('M3: เก็บของวันนี้เสร็จแล้ว เริ่มรอบที่ค้างได้', (tester) async {
+    await _openToday(tester, makeup: true, done: true);
+    expect(find.text('เก็บครบแล้ว · เปิดดู'), findsOneWidget);
+    expect(find.text('เริ่มเก็บ Day1'), findsOneWidget);
+    await _tapKey(tester, const Key('start-makeup'));
+    expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsOneWidget);
+  });
+
+  testWidgets('M3: วันเสาร์/อาทิตย์ ไม่ออกงาน', (tester) async {
+    await _openToday(tester, off: true);
+    expect(find.text('วันนี้ไม่ออกงาน'), findsOneWidget);
+    expect(find.textContaining('ไม่ใช่วันทำงาน'), findsOneWidget);
+    expect(find.byKey(const Key('choose-makeup')), findsOneWidget);
   });
 }
