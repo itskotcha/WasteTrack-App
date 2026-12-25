@@ -104,6 +104,7 @@ void main() {
   testWidgets('M4: ไม่มีสัญญาณ เก็บไว้ในเครื่องแล้วส่งทีหลัง', (tester) async {
     final offline = FakeTruckRepository()..syncOffline = true;
     final (truck, checks) = await _startRound(tester, truck: offline);
+    expect(checks.screenOn, isTrue); // กันจอดับระหว่างเก็บ
     await _gps(tester, checks, 18.41, 99.41);
     await _tapKey(tester, const Key('mark-collected'));
     expect(find.textContaining('ค้างส่ง'), findsOneWidget);
@@ -115,6 +116,9 @@ void main() {
     expect(SyncQueue.count, 0);
     expect(truck.synced.first['op'], 'start');
     expect(truck.synced.where((o) => o['op'] == 'event'), hasLength(1));
+
+    await pumpWasteTrack(tester, prefs: _paired, truck: truck, checks: checks);
+    expect(checks.screenOn, isFalse); // ออกจากหน้าแผนที่แล้วปล่อยจอ
   });
 
   testWidgets('M5: แตะหมุดเอง ข้ามจุด แล้วเลิกทำ · ไม่ใช่จุดนี้', (tester) async {

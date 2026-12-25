@@ -5,6 +5,7 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_version.dart';
@@ -296,6 +297,9 @@ abstract class TruckChecks {
 
   /// ตำแหน่งต่อเนื่องระหว่างเก็บ
   Stream<GpsFix> positions();
+
+  /// กันจอดับระหว่างเก็บ (เปิดเมื่ออยู่หน้าแผนที่ ปิดเมื่อออก)
+  Future<void> keepScreenOn(bool on);
 }
 
 /// รหัสประจำเครื่อง (สุ่มครั้งแรกแล้วจำไว้) และรุ่นเครื่อง
@@ -410,6 +414,13 @@ class SupabaseTruckRepository implements TruckRepository {
 }
 
 class RealTruckChecks implements TruckChecks {
+  @override
+  Future<void> keepScreenOn(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (_) {}
+  }
+
   @override
   Future<LocationAccess> locationAccess({bool request = false}) async {
     try {

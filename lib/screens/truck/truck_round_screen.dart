@@ -133,6 +133,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
   void initState() {
     super.initState();
     _gpsSub = AppServices.instance.truckChecks.positions().listen(_onFix, onError: (_) {});
+    AppServices.instance.truckChecks.keepScreenOn(true);
     _syncTimer = Timer.periodic(const Duration(seconds: 20), (_) => _flush());
     _flush();
   }
@@ -141,6 +142,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
   void dispose() {
     _gpsSub?.cancel();
     _syncTimer?.cancel();
+    AppServices.instance.truckChecks.keepScreenOn(false);
     // ส่งที่เหลือ (เช่น ตำแหน่งรถล่าสุด) ก่อนออกจากหน้าแผนที่
     SyncQueue.flush(AppServices.instance.truck).catchError((_) => SyncQueue.count);
     super.dispose();

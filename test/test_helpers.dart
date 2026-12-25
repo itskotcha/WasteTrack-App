@@ -624,6 +624,11 @@ class FakeTruckRepository implements TruckRepository {
 
 /// ผลตรวจในเครื่องปลอม (ค่าเริ่มต้นผ่านทุกข้อ)
 class FakeTruckChecks implements TruckChecks {
+  bool screenOn = false;
+
+  @override
+  Future<void> keepScreenOn(bool on) async => screenOn = on;
+
   LocationAccess access = LocationAccess.granted;
   bool gps = true;
   double? accuracy = 4;
