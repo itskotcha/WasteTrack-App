@@ -76,6 +76,18 @@ class FakeCitizenRepository implements CitizenRepository {
 /// รับเรื่องแบบไม่ต่อเน็ต: เก็บเรื่องล่าสุดไว้ตรวจ
 class FakeComplaintRepository implements ComplaintRepository {
   ComplaintDraft? last;
+  final counter = <CounterRecord>[];
+
+  @override
+  Future<ComplaintReceipt> submitAtCounter(ComplaintDraft draft) async {
+    last = draft;
+    final r = ComplaintReceipt(caseNo: 200 + counter.length, createdAt: DateTime(2026, 12, 25, 9, 5), draft: draft);
+    counter.insert(0, CounterRecord(receipt: r, status: 'new'));
+    return r;
+  }
+
+  @override
+  Future<List<CounterRecord>> counterToday() async => List.of(counter);
 
   @override
   Future<ComplaintReceipt> submit(ComplaintDraft draft) async {
@@ -110,6 +122,13 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<StaffAccount> signIn(String email, String password) async {
+    if (email == 'counter@test' && password == 'pass1234') {
+      return signedIn = const StaffAccount(
+        email: 'counter@test',
+        displayName: 'สุดา',
+        role: StaffRole.counter,
+      );
+    }
     if (email != 'admin@test' || password != 'pass1234') {
       throw const AuthFailure('อีเมลหรือรหัสผ่านไม่ถูกต้อง');
     }

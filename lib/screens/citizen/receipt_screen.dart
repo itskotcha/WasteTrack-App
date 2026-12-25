@@ -167,12 +167,12 @@ class ReceiptPaper extends StatelessWidget {
     final rows = <(String, String)>[
       ('เลขที่เรื่อง', r.caseLabel),
       ('วันที่รับเรื่อง', '${ThaiFormat.dateTime(r.createdAt)} น.'),
-      ('ช่องทาง', 'แอปพลิเคชัน (ประชาชน)'),
+      ('ช่องทาง', d.atCounter ? 'เคาน์เตอร์ อบต. (เจ้าหน้าที่บันทึกแทน)' : 'แอปพลิเคชัน (ประชาชน)'),
     ];
     final p = d.reporter;
     final reporterRows = <(String, String)>[
       ('ชื่อ-นามสกุล', p.name),
-      ('เลขบัตรประชาชน', p.maskedCitizenId),
+      if (p.citizenId.isNotEmpty) ('เลขบัตรประชาชน', p.maskedCitizenId),
       ('เบอร์โทรศัพท์', p.phone),
       if (p.lineId != null) ('ID Line', p.lineId!),
       if (p.email != null) ('Email', p.email!),

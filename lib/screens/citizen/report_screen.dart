@@ -273,9 +273,9 @@ class _ReportScreenState extends State<ReportScreen> {
           child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const _Section('ข้อมูลผู้แจ้ง'),
-            const _Label('ชื่อ-นามสกุล', required: true),
-            _Field(
+            const FormSection('ข้อมูลผู้แจ้ง'),
+            const FormLabel('ชื่อ-นามสกุล', required: true),
+            FormBox(
               key: const Key('name-field'),
               controller: _name,
               hint: 'ชื่อ นามสกุล',
@@ -283,8 +283,8 @@ class _ReportScreenState extends State<ReportScreen> {
               onChanged: _revalidate,
             ),
             const SizedBox(height: 16),
-            const _Label('เลขบัตรประจำตัวประชาชน', required: true),
-            _Field(
+            const FormLabel('เลขบัตรประจำตัวประชาชน', required: true),
+            FormBox(
               key: const Key('citizen-id-field'),
               controller: _citizenId,
               hint: 'เลข 13 หลัก',
@@ -297,8 +297,8 @@ class _ReportScreenState extends State<ReportScreen> {
               onChanged: _revalidate,
             ),
             const SizedBox(height: 16),
-            const _Label('เบอร์โทรศัพท์', required: true),
-            _Field(
+            const FormLabel('เบอร์โทรศัพท์', required: true),
+            FormBox(
               key: const Key('phone-field'),
               controller: _phone,
               hint: '08x-xxx-xxxx',
@@ -311,11 +311,11 @@ class _ReportScreenState extends State<ReportScreen> {
               onChanged: _revalidate,
             ),
             const SizedBox(height: 16),
-            const _Label('ID Line'),
-            _Field(key: const Key('line-field'), controller: _line, hint: 'ไม่บังคับ'),
+            const FormLabel('ID Line'),
+            FormBox(key: const Key('line-field'), controller: _line, hint: 'ไม่บังคับ'),
             const SizedBox(height: 16),
-            const _Label('Email'),
-            _Field(
+            const FormLabel('Email'),
+            FormBox(
               key: const Key('email-field'),
               controller: _email,
               hint: 'ไม่บังคับ',
@@ -324,8 +324,8 @@ class _ReportScreenState extends State<ReportScreen> {
               onChanged: _revalidate,
             ),
             const SizedBox(height: 16),
-            const _Label('ที่อยู่'),
-            _Field(
+            const FormLabel('ที่อยู่'),
+            FormBox(
               key: const Key('address-field'),
               controller: _address,
               hint: 'บ้านเลขที่ ถนน ตำบล',
@@ -333,14 +333,14 @@ class _ReportScreenState extends State<ReportScreen> {
               maxLines: 3,
             ),
             const SizedBox(height: 28),
-            const _Section('รายละเอียดปัญหา'),
-            const _Label('ประเภทปัญหา', required: true),
+            const FormSection('รายละเอียดปัญหา'),
+            const FormLabel('ประเภทปัญหา', required: true),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final t in ComplaintType.values)
-                  _TypeChip(
+                  TypeChip(
                     key: ValueKey('type-${t.value}'),
                     label: t.label,
                     selected: _type == t,
@@ -349,8 +349,8 @@ class _ReportScreenState extends State<ReportScreen> {
               ],
             ),
             const SizedBox(height: 20),
-            const _Label('รายละเอียด'),
-            _Field(
+            const FormLabel('รายละเอียด'),
+            FormBox(
               key: const Key('detail-field'),
               controller: _detail,
               hint: 'เล่าสั้น ๆ ว่าเกิดอะไรขึ้น เช่น ขยะล้นถังมา 3 วันแล้ว',
@@ -360,7 +360,7 @@ class _ReportScreenState extends State<ReportScreen> {
             const SizedBox(height: 20),
             Row(
               children: [
-                const Expanded(child: _Label('รูปถ่าย')),
+                const Expanded(child: FormLabel('รูปถ่าย')),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text('ไม่เกิน $maxPhotos รูป',
@@ -381,17 +381,17 @@ class _ReportScreenState extends State<ReportScreen> {
               ],
             ),
             const SizedBox(height: 28),
-            const _Section('รายละเอียดสถานที่จัดเก็บขยะ'),
+            const FormSection('รายละเอียดสถานที่จัดเก็บขยะ'),
             _ServiceCheck(
               value: _wantsService,
               onChanged: (v) => setState(() => _wantsService = v),
             ),
             const SizedBox(height: 16),
-            const _Label('หมู่บ้าน'),
-            _Field(key: const Key('village-name-field'), controller: _villageName, hint: 'ชื่อหมู่บ้าน'),
+            const FormLabel('หมู่บ้าน'),
+            FormBox(key: const Key('village-name-field'), controller: _villageName, hint: 'ชื่อหมู่บ้าน'),
             const SizedBox(height: 16),
-            const _Label('หมู่ที่'),
-            _Field(
+            const FormLabel('หมู่ที่'),
+            FormBox(
               key: const Key('village-no-field'),
               controller: _villageNo,
               hint: 'เช่น 6',
@@ -402,8 +402,8 @@ class _ReportScreenState extends State<ReportScreen> {
               ],
             ),
             const SizedBox(height: 16),
-            const _Label('ที่อยู่ของสถานที่ใช้บริการจัดเก็บขยะ หรือ จุดสังเกต'),
-            _Field(
+            const FormLabel('ที่อยู่ของสถานที่ใช้บริการจัดเก็บขยะ หรือ จุดสังเกต'),
+            FormBox(
               key: const Key('site-address-field'),
               controller: _siteAddress,
               hint: 'เช่น หน้าร้านค้า ข้างศาลาหมู่บ้าน',
@@ -411,8 +411,8 @@ class _ReportScreenState extends State<ReportScreen> {
               maxLines: 3,
             ),
             const SizedBox(height: 16),
-            const _Label('ตำแหน่ง', required: true),
-            _MiniMap(
+            const FormLabel('ตำแหน่ง', required: true),
+            MiniLocationMap(
               position: _position,
               locating: _locating,
               pinnedByHand: _pinnedByHand,
@@ -433,8 +433,8 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 }
 
-class _Section extends StatelessWidget {
-  const _Section(this.text);
+class FormSection extends StatelessWidget {
+  const FormSection(this.text, {super.key});
   final String text;
 
   @override
@@ -449,8 +449,8 @@ class _Section extends StatelessWidget {
   }
 }
 
-class _Label extends StatelessWidget {
-  const _Label(this.text, {this.required = false});
+class FormLabel extends StatelessWidget {
+  const FormLabel(this.text, {super.key, this.required = false});
   final String text;
   final bool required;
 
@@ -519,8 +519,8 @@ class _ServiceCheck extends StatelessWidget {
   }
 }
 
-class _TypeChip extends StatelessWidget {
-  const _TypeChip({super.key, required this.label, required this.selected, required this.onTap});
+class TypeChip extends StatelessWidget {
+  const TypeChip({super.key, required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
@@ -549,8 +549,8 @@ class _TypeChip extends StatelessWidget {
   }
 }
 
-class _Field extends StatelessWidget {
-  const _Field({
+class FormBox extends StatelessWidget {
+  const FormBox({
     super.key,
     required this.controller,
     required this.hint,
@@ -679,8 +679,9 @@ class _UploadTile extends StatelessWidget {
   }
 }
 
-class _MiniMap extends StatelessWidget {
-  const _MiniMap({
+class MiniLocationMap extends StatelessWidget {
+  const MiniLocationMap({
+    super.key,
     required this.position,
     required this.locating,
     required this.pinnedByHand,

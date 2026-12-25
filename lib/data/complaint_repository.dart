@@ -84,7 +84,11 @@ class ComplaintDraft {
     this.site = const CollectionSite(),
     this.routeCode,
     this.photos = const [],
+    this.atCounter = false,
   });
+
+  /// บันทึกโดยเจ้าหน้าที่ที่เคาน์เตอร์ อบต. (C1)
+  final bool atCounter;
 
   final Reporter reporter;
   final CollectionSite site;
@@ -110,8 +114,51 @@ class ComplaintReceipt {
   String get fileName => 'ใบรับเรื่อง-${caseNo.toString().padLeft(4, '0')}.pdf';
 }
 
+/// เรื่องที่บันทึกที่เคาน์เตอร์วันนี้ (C1)
+class CounterRecord {
+  const CounterRecord({required this.receipt, required this.status});
+
+  final ComplaintReceipt receipt;
+
+  /// new / assigned / resolved
+  final String status;
+
+  String get statusLabel => switch (status) {
+        'assigned' => 'มอบหมายแล้ว',
+        'resolved' => 'แก้ไขแล้ว',
+        _ => 'รอดำเนินการ',
+      };
+
+  factory CounterRecord.fromJson(Map<String, dynamic> j) {
+    final type = ComplaintType.values.firstWhere((t) => t.value == j['type'], orElse: () => ComplaintType.other);
+    final village = j['village_no'] as String?;
+    return CounterRecord(
+      status: j['status'] as String? ?? 'new',
+      receipt: ComplaintReceipt(
+        caseNo: (j['case_no'] as num).toInt(),
+        createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
+        draft: ComplaintDraft(
+          atCounter: true,
+          reporter: Reporter(name: j['reporter'] as String? ?? '-', citizenId: '', phone: j['phone'] as String? ?? '-'),
+          site: CollectionSite(villageNo: village),
+          type: type,
+          detail: j['detail'] as String? ?? '',
+          position: LatLng((j['lat'] as num?)?.toDouble() ?? 0, (j['lng'] as num?)?.toDouble() ?? 0),
+          place: j['place'] as String? ?? '-',
+        ),
+      ),
+    );
+  }
+}
+
 abstract class ComplaintRepository {
   Future<ComplaintReceipt> submit(ComplaintDraft draft);
+
+  /// C1: เจ้าหน้าที่บันทึกแทนประชาชน (ต้องล็อกอินเป็นเจ้าหน้าที่)
+  Future<ComplaintReceipt> submitAtCounter(ComplaintDraft draft);
+
+  /// C1: เรื่องที่บันทึกที่เคาน์เตอร์วันนี้ (ใหม่สุดก่อน)
+  Future<List<CounterRecord>> counterToday();
 }
 
 class SupabaseComplaintRepository implements ComplaintRepository {
@@ -160,5 +207,36 @@ class SupabaseComplaintRepository implements ComplaintRepository {
       createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
       draft: d,
     );
+  }
+
+  @override
+  Future<ComplaintReceipt> submitAtCounter(ComplaintDraft d) async {
+    if (!Backend.isReady) throw BackendNotConfigured();
+    final res = await Backend.client.rpc('counter_submit_report', params: {
+      'p': {
+        'type': d.type.value,
+        'detail': d.detail,
+        'route': d.routeCode,
+        'place': d.place,
+        'lat': d.position.latitude,
+        'lng': d.position.longitude,
+        'reporter': d.reporter.name,
+        'phone': d.reporter.phone,
+        'village_no': d.site.villageNo,
+      },
+    });
+    final j = Map<String, dynamic>.from(res as Map);
+    return ComplaintReceipt(
+      caseNo: (j['case_no'] as num).toInt(),
+      createdAt: DateTime.parse(j['created_at'] as String).toLocal(),
+      draft: d,
+    );
+  }
+
+  @override
+  Future<List<CounterRecord>> counterToday() async {
+    if (!Backend.isReady) throw BackendNotConfigured();
+    final res = await Backend.client.rpc('counter_today');
+    return [for (final r in (res as List? ?? const [])) CounterRecord.fromJson(Map<String, dynamic>.from(r as Map))];
   }
 }
