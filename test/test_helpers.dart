@@ -86,11 +86,19 @@ class FakeComplaintRepository implements ComplaintRepository {
 
 /// GPS อยู่ใกล้จุด MK-02-002
 class FakeDeviceServices implements DeviceServices {
+  FakeDeviceServices({this.photos = false});
+
+  /// true = กล้องคืนรูป PNG 1x1
+  final bool photos;
+
   @override
   Future<LatLng?> currentPosition() async => const LatLng(19.8411, 99.2111);
 
   @override
-  Future<ComplaintPhoto?> pickPhoto({required bool camera}) async => null;
+  Future<ComplaintPhoto?> pickPhoto({required bool camera}) async => photos
+      ? ComplaintPhoto(base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='))
+      : null;
 }
 
 /// บัญชีทดสอบ: admin@test / pass1234 (หัวหน้าฝ่าย + ผู้ดูแลระบบ)
@@ -468,6 +476,22 @@ class FakeTruckRepository implements TruckRepository {
   /// รอบที่มีอยู่บนเซิร์ฟเวอร์ (จำลองติดตั้งแอปใหม่แล้วกลับมาเก็บต่อ)
   Map<String, dynamic>? serverRound;
 
+  /// งานแก้ไขปัญหาที่มอบหมาย (M11)
+  List<RepairJob> repairs = [];
+
+  /// งานที่ปิดแล้ว: (id, หมายเหตุ, จำนวนรูป)
+  final resolved = <(String, String?, int)>[];
+
+  @override
+  Future<List<RepairJob>> repairJobs() async => repairs;
+
+  @override
+  Future<void> resolveRepair(String id, {String? note, required List<ComplaintPhoto> photos}) async {
+    if (syncOffline) throw Exception('offline');
+    resolved.add((id, note, photos.length));
+    repairs = [for (final r in repairs) if (r.id != id) r];
+  }
+
   @override
   Future<void> sync(List<Map<String, dynamic>> ops) async {
     if (syncOffline) throw Exception('offline');
@@ -643,6 +667,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
   FakeTruckRepository? truck,
   FakeTruckChecks? checks,
   String? qr,
+  bool photos = false,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   await AppPrefs.load();
@@ -651,7 +676,7 @@ Future<(ThemeController, FakeCitizenRepository, FakeComplaintRepository)> pumpWa
   AppServices.instance = AppServices(
     citizen: repo,
     complaints: complaints,
-    device: FakeDeviceServices(),
+    device: FakeDeviceServices(photos: photos),
     auth: FakeAuthRepository(),
     supervisor: FakeSupervisorRepository(),
     complaintAdmin: FakeComplaintAdminRepository(),

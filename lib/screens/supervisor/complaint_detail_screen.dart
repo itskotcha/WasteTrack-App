@@ -66,7 +66,7 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
       });
     } catch (_) {}
     try {
-      final urls = await s.complaintAdmin.photoUrls(r.photos);
+      final urls = await s.complaintAdmin.photoUrls([...r.photos, ...r.resolutionPhotos]);
       if (mounted) setState(() => _photoUrls = urls);
     } catch (_) {}
   }
@@ -175,13 +175,19 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
             ('จุดสังเกต', r.siteAddress ?? '-'),
           ]),
           const SizedBox(height: 12),
-          if (_closed)
+          if (_closed) ...[
             _InfoCard(title: 'แก้ไขแล้ว', rows: [
               if (r.assignedRoute != null) ('มอบหมายให้', 'เส้นทาง ${r.assignedRoute}'),
               if (r.resolvedAt != null) ('ปิดเรื่องเมื่อ', ThaiFormat.dateTime(r.resolvedAt!)),
               ('บันทึก', r.resolutionNote ?? '-'),
-            ])
-          else ...[
+            ]),
+            if (r.resolutionPhotos.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('รูปหลังแก้ไข', style: AppText.label.copyWith(color: c.textSecondary)),
+              const SizedBox(height: 6),
+              _Photos(paths: r.resolutionPhotos, urls: _photoUrls, onTap: _viewPhoto),
+            ],
+          ] else ...[
             _AssignCard(
               routes: _routes,
               selected: _route,

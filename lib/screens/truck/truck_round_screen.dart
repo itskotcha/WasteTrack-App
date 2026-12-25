@@ -18,6 +18,7 @@ import '../../widgets/map_parts.dart';
 import '../../widgets/app_sheet.dart';
 import 'truck_bins_screen.dart';
 import 'truck_incident_screen.dart';
+import 'truck_repairs_screen.dart';
 import 'truck_summary_screen.dart';
 
 /// เปิดรอบของงานนี้: ใช้รอบที่ค้างในเครื่อง → รอบบนเซิร์ฟเวอร์ (ติดตั้งแอปใหม่) → เริ่มรอบใหม่
@@ -82,9 +83,18 @@ String _d(DateTime t) => '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.da
 
 /// M4 · แผนที่ระหว่างเก็บ + M5 แผงถึงจุด + M6 สาเหตุเก็บไม่ได้
 class TruckRoundScreen extends StatefulWidget {
-  const TruckRoundScreen({super.key, required this.bundle, required this.session, this.title});
+  const TruckRoundScreen({
+    super.key,
+    required this.bundle,
+    required this.session,
+    this.title,
+    this.repairs = const [],
+  });
 
   final TruckBundle bundle;
+
+  /// งานแก้ไขปัญหา แสดงเป็นหมุดสีม่วง
+  final List<RepairJob> repairs;
   final RoundSession session;
   final String? title;
 
@@ -94,6 +104,12 @@ class TruckRoundScreen extends StatefulWidget {
 
 class _TruckRoundScreenState extends State<TruckRoundScreen> {
   final _map = MapController();
+  late List<RepairJob> _repairs = [for (final r in widget.repairs) if (r.lat != null) r];
+
+  Future<void> _openRepair(RepairJob j) async {
+    final done = await openResolve(context, j);
+    if (done == true && mounted) setState(() => _repairs = [..._repairs]..remove(j));
+  }
   late final RoundSession _s = widget.session;
   late final List<TruckBin> _bins = [...(widget.bundle.route(_s.route)?.bins ?? const <TruckBin>[])]
     ..sort((a, b) => a.seq.compareTo(b.seq));
@@ -577,6 +593,8 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
           children: [
             for (final b in _bins)
               TextButton(key: ValueKey('pin-${b.code}'), onPressed: () => _openBin(b), child: Text(b.code)),
+            for (final r in _repairs)
+              TextButton(key: ValueKey('repair-pin-${r.caseNo}'), onPressed: () => _openRepair(r), child: Text(r.caseLabel)),
           ],
         ),
       );
@@ -621,6 +639,16 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
             ),
           ]),
         MarkerLayer(markers: [
+          for (final r in _repairs)
+            Marker(
+              point: LatLng(r.lat!, r.lng!),
+              width: 34,
+              height: 34,
+              child: GestureDetector(
+                onTap: () => _openRepair(r),
+                child: MapPinMarker(label: '!', color: c.statusRequest, size: 32),
+              ),
+            ),
           for (final b in _bins)
             Marker(
               point: LatLng(b.lat, b.lng),

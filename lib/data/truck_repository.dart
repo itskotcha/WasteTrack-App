@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../app_version.dart';
 import 'admin_repository.dart';
+import 'complaint_repository.dart';
 import 'round_engine.dart';
 import 'app_prefs.dart';
 
@@ -175,6 +176,66 @@ class TruckBundle {
   }
 }
 
+/// M11 · งานแก้ไขปัญหาจากเรื่องแจ้งที่หัวหน้างานมอบหมาย
+class RepairJob {
+  const RepairJob({
+    required this.id,
+    required this.caseNo,
+    required this.type,
+    this.detail,
+    this.place,
+    this.siteAddress,
+    this.villageNo,
+    this.lat,
+    this.lng,
+    this.route,
+    this.note,
+    this.nearBin,
+    this.photoCount = 0,
+  });
+
+  final String id;
+  final int caseNo;
+  final ComplaintType type;
+  final String? detail;
+  final String? place;
+  final String? siteAddress;
+  final String? villageNo;
+  final double? lat;
+  final double? lng;
+  final String? route;
+
+  /// ข้อความจากหัวหน้างานตอนมอบหมาย
+  final String? note;
+  final String? nearBin;
+  final int photoCount;
+
+  String get caseLabel => '#${caseNo.toString().padLeft(4, '0')}';
+
+  /// "หมู่ 6 · หน้าวัดแม่คะ · ใกล้ T61"
+  String get where => [
+        if (villageNo != null && villageNo!.isNotEmpty) 'หมู่ $villageNo',
+        if (siteAddress != null && siteAddress!.isNotEmpty) siteAddress!,
+        if (nearBin != null) 'ใกล้ $nearBin',
+      ].join(' · ');
+
+  static RepairJob fromJson(Map<String, dynamic> j) => RepairJob(
+        id: j['id'] as String,
+        caseNo: (j['case_no'] as num).toInt(),
+        type: ComplaintType.values.firstWhere((t) => t.value == j['type'], orElse: () => ComplaintType.other),
+        detail: j['detail'] as String?,
+        place: j['place'] as String?,
+        siteAddress: j['site_address'] as String?,
+        villageNo: j['village_no']?.toString(),
+        lat: (j['lat'] as num?)?.toDouble(),
+        lng: (j['lng'] as num?)?.toDouble(),
+        route: j['route'] as String?,
+        note: j['note'] as String?,
+        nearBin: j['near_bin'] as String?,
+        photoCount: (j['photo_count'] as num?)?.toInt() ?? 0,
+      );
+}
+
 /// อ่านข้อความจาก QR ของหน้า S11 (WT1:<รหัส 8 ตัว>) คืน null ถ้าไม่ใช่ QR ของแอป
 String? pairTokenFromQr(String raw) {
   final m = RegExp(r'^WT1:([A-Za-z0-9]{6,12})$').firstMatch(raw.trim());
@@ -205,6 +266,12 @@ abstract class TruckRepository {
 
   /// ส่งข้อมูลรอบเก็บ (start / event / pos / end) ส่งซ้ำได้
   Future<void> sync(List<Map<String, dynamic>> ops);
+
+  /// M11 · งานแก้ไขปัญหาที่ยังไม่ปิด
+  Future<List<RepairJob>> repairJobs();
+
+  /// M12 · อัปโหลดรูปหลังแก้ไขแล้วปิดเรื่อง (ต้องมีสัญญาณ)
+  Future<void> resolveRepair(String id, {String? note, required List<ComplaintPhoto> photos});
 
   /// รอบล่าสุดของเส้นทางนี้ในวันทำงานนี้บนเซิร์ฟเวอร์ (ใช้ต่อรอบหลังติดตั้งแอปใหม่) null = ยังไม่มี
   Future<Map<String, dynamic>?> roundState(String route, DateTime workDate, DateTime? makeupFor);
@@ -299,6 +366,28 @@ class SupabaseTruckRepository implements TruckRepository {
   @override
   Future<void> sync(List<Map<String, dynamic>> ops) async {
     await _db.rpc('truck_sync', params: {'p_device_id': DeviceIdentity.id(), 'p_ops': ops});
+  }
+
+  @override
+  Future<List<RepairJob>> repairJobs() async {
+    final r = await _db.rpc('truck_jobs', params: {'p_device_id': DeviceIdentity.id()});
+    return [for (final j in (r as List? ?? const [])) RepairJob.fromJson(Map<String, dynamic>.from(j as Map))];
+  }
+
+  @override
+  Future<void> resolveRepair(String id, {String? note, required List<ComplaintPhoto> photos}) async {
+    final paths = <String>[];
+    for (final p in photos) {
+      final path = 'resolutions/$id/${newUuid()}.${p.extension}';
+      await _db.storage.from('complaint-photos').uploadBinary(path, p.bytes);
+      paths.add(path);
+    }
+    await _db.rpc('truck_resolve_complaint', params: {
+      'p_device_id': DeviceIdentity.id(),
+      'p_id': id,
+      'p_note': note,
+      'p_photos': paths,
+    });
   }
 
   @override

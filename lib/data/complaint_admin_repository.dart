@@ -48,6 +48,7 @@ class ComplaintRecord {
     this.assignedAt,
     this.resolvedAt,
     this.resolutionNote,
+    this.resolutionPhotos = const [],
   });
 
   final String id;
@@ -76,6 +77,9 @@ class ComplaintRecord {
   final DateTime? assignedAt;
   final DateTime? resolvedAt;
   final String? resolutionNote;
+
+  /// รูปหลังแก้ไขจากมือถือประจำรถ (M12)
+  final List<String> resolutionPhotos;
 
   String get caseLabel => '#${caseNo.toString().padLeft(4, '0')}';
   String get channelLabel => channel == 'counter' ? 'เคาน์เตอร์' : 'ประชาชน';
@@ -125,6 +129,7 @@ class ComplaintRecord {
       assignedAt: _time(j['assigned_at']),
       resolvedAt: _time(j['resolved_at']),
       resolutionNote: j['resolution_note'] as String?,
+      resolutionPhotos: [for (final p in (j['resolution_photos'] as List? ?? const [])) p as String],
     );
   }
 }

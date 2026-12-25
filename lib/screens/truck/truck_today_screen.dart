@@ -11,6 +11,7 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/app_menu_sheet.dart';
 import '../../widgets/app_top_bar.dart';
 import 'truck_day_screen.dart';
+import 'truck_repairs_screen.dart';
 import 'truck_round_screen.dart';
 import 'truck_summary_screen.dart';
 
@@ -28,14 +29,15 @@ String routeTitle(TruckBundle b, String code) {
 }
 
 /// เริ่มหรือเก็บต่อรอบของงานนี้ (M4) ถ้ารอบจบแล้วเปิดสรุป (M10)
-Future<void> startRound(BuildContext context, TruckBundle b, TruckJob job, {bool trial = false, DateTime? now}) async {
+Future<void> startRound(BuildContext context, TruckBundle b, TruckJob job,
+    {bool trial = false, DateTime? now, List<RepairJob> repairs = const []}) async {
   final s = await openRound(b, job, now ?? DateTime.now(), trial: trial);
   if (!context.mounted) return;
   final title = trial ? 'เส้นทางทดลอง' : routeTitle(b, job.route);
   await Navigator.of(context).push(MaterialPageRoute(
     builder: (_) => s.ended
         ? TruckSummaryScreen(bundle: b, session: s, title: title)
-        : TruckRoundScreen(bundle: b, session: s, title: title),
+        : TruckRoundScreen(bundle: b, session: s, title: title, repairs: trial ? const [] : repairs),
   ));
 }
 
@@ -56,9 +58,26 @@ class TruckTodayScreen extends StatefulWidget {
 class _TruckTodayScreenState extends State<TruckTodayScreen> {
   late TruckBundle _b = widget.bundle;
 
+  /// M11 งานแก้ไขปัญหา (โหลดเมื่อมีสัญญาณ)
+  List<RepairJob> _repairs = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadRepairs();
+  }
+
+  Future<void> _loadRepairs() async {
+    try {
+      final r = await AppServices.instance.truck.repairJobs();
+      if (mounted) setState(() => _repairs = r);
+    } catch (_) {}
+  }
+
   DateTime get _now => widget.now ?? DateTime.now();
 
   Future<void> _refresh() async {
+    _loadRepairs();
     try {
       final b = await AppServices.instance.truck.downloadBundle();
       if (mounted) setState(() => _b = b);
@@ -71,8 +90,9 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
   }
 
   Future<void> _start(TruckJob job, {bool trial = false}) async {
-    await startRound(context, _b, job, trial: trial, now: widget.now);
+    await startRound(context, _b, job, trial: trial, now: widget.now, repairs: _repairs);
     if (mounted) setState(() {});
+    _loadRepairs();
   }
 
   Future<void> _changeDay() async {
@@ -335,6 +355,44 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
                   ),
                 ),
               ),
+              if (_repairs.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Material(
+                  color: c.tintAccent,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const Key('repairs-card'),
+                    onTap: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => TruckRepairsScreen(plate: widget.plate, jobs: _repairs),
+                      ));
+                      _loadRepairs();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      child: Row(
+                        children: [
+                          AppIcon('alert', size: 24, color: c.statusRequest),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('งานแก้ไขปัญหา ${_repairs.length} งาน',
+                                    style: AppText.bodyStrong.copyWith(color: c.textPrimary)),
+                                Text('หัวหน้างานมอบหมายจากเรื่องแจ้ง · แตะเพื่อดู',
+                                    style: AppText.caption.copyWith(color: c.textSecondary)),
+                              ],
+                            ),
+                          ),
+                          Text('›', style: AppText.title.copyWith(color: c.statusRequest)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 24),
               Text('วันทำงานถัดไป', style: AppText.headline.copyWith(color: c.textPrimary)),
               const SizedBox(height: 8),
