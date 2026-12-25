@@ -116,6 +116,10 @@ class OverviewTabState extends State<OverviewTab> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 10),
           _KpiGrid(data: d, now: now),
+          if (d.incidents.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _IncidentsCard(incidents: d.incidents, onChanged: refresh),
+          ],
           const SizedBox(height: 10),
           _MapCard(
             data: d,
@@ -126,6 +130,94 @@ class OverviewTabState extends State<OverviewTab> with WidgetsBindingObserver {
           ),
           const SizedBox(height: 10),
           _RoundsCard(rounds: d.rounds, now: now),
+        ],
+      ),
+    );
+  }
+}
+
+/// เหตุขัดข้องจากรถวันนี้ (M9) ยังไม่ได้รับทราบขึ้นก่อน
+class _IncidentsCard extends StatelessWidget {
+  const _IncidentsCard({required this.incidents, required this.onChanged});
+
+  final List<TruckIncident> incidents;
+  final Future<void> Function() onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final open = incidents.where((i) => i.acknowledgedAt == null).length;
+    return Container(
+      key: const Key('incidents-card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: open > 0 ? c.tintFailed : c.bgSurface,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              AppIcon('alert', size: 20, color: open > 0 ? c.statusFailed : c.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  open > 0 ? 'เหตุขัดข้องจากรถ $open เรื่องรอรับทราบ' : 'เหตุขัดข้องจากรถวันนี้',
+                  style: AppText.bodyStrong.copyWith(color: c.textPrimary),
+                ),
+              ),
+            ],
+          ),
+          for (final i in incidents) ...[
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${i.plate ?? 'รถ'} · ${i.kind}${i.pausedNow ? ' · พักรอบอยู่' : ''}',
+                        style: AppText.body.copyWith(color: c.textPrimary),
+                      ),
+                      Text(
+                        [
+                          ThaiFormat.time(i.createdAt),
+                          if (i.nearBin != null) 'ใกล้จุด ${i.nearBin}',
+                          if (i.note != null) i.note!,
+                          if (i.pause && i.resumedAt != null) 'กลับมาเก็บต่อ ${ThaiFormat.time(i.resumedAt!)}',
+                        ].join(' · '),
+                        style: AppText.caption.copyWith(color: c.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                if (i.acknowledgedAt == null)
+                  TextButton(
+                    key: ValueKey('ack-${i.id}'),
+                    onPressed: () async {
+                      try {
+                        await AppServices.instance.supervisor.acknowledgeIncident(i.id);
+                        await onChanged();
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(const SnackBar(content: Text('บันทึกไม่สำเร็จ ลองใหม่')));
+                        }
+                      }
+                    },
+                    child: const Text('รับทราบ'),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('รับทราบแล้ว', style: AppText.caption.copyWith(color: c.textSecondary)),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
     );

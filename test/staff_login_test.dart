@@ -33,6 +33,7 @@ void main() {
     expect(find.text('1 คันขาดสัญญาณ'), findsOneWidget);
     expect(find.text('ส่วนใหญ่: เข้าไม่ถึง'), findsOneWidget);
     expect(find.text('เก่าสุด 2 วัน'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('กำลังเก็บ'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('กำลังเก็บ'), findsOneWidget);
     expect(find.text('ขาดสัญญาณ 10 นาที'), findsOneWidget);
     expect(find.text('2'), findsWidgets); // ป้ายเรื่องแจ้งใหม่

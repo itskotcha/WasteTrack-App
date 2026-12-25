@@ -18,6 +18,7 @@ begin
     join public.routes r on r.id = cr.route_id
     where (cr.started_at at time zone 'Asia/Bangkok')::date between p_from and p_to
       and (p_route is null or r.code = p_route)
+      and not cr.trial   -- รอบเส้นทางทดลองไม่นับ (คอลัมน์จาก 20)
   ),
   expected as (   -- ทุกจุดที่ต้องเก็บในแต่ละรอบ
     select ro.id as round_id, ro.route_code, b.id as bin_id, b.lat, b.lng,

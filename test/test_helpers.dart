@@ -155,8 +155,24 @@ class FakeSupervisorRepository implements SupervisorRepository {
       pendingRequests: 1,
       oldestRequestAt: now.subtract(const Duration(days: 2, hours: 1)),
       newComplaints: 2,
+      incidents: [
+        TruckIncident(
+          id: 'i1',
+          kind: 'รถเสีย',
+          plate: '82-1234',
+          nearBin: 'D2-003',
+          pause: true,
+          createdAt: now.subtract(const Duration(minutes: 5)),
+          acknowledgedAt: acked.contains('i1') ? now : null,
+        ),
+      ],
     );
   }
+
+  final acked = <String>[];
+
+  @override
+  Future<void> acknowledgeIncident(String id) async => acked.add(id);
 }
 
 /// เรื่องแจ้ง 2 เรื่อง: #0001 ใหม่ (หมู่ 6), #0002 แก้ไขแล้ว

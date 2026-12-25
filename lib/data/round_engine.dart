@@ -78,6 +78,7 @@ class RoundSession {
     this.travelledM = 0,
     this.lastLat,
     this.lastLng,
+    this.pauseIncidentId,
   }) : marks = marks ?? {};
 
   final String id;
@@ -94,6 +95,11 @@ class RoundSession {
   double travelledM;
   double? lastLat;
   double? lastLng;
+
+  /// กำลังพักรอบจากการแจ้งเหตุขัดข้อง (M9)
+  String? pauseIncidentId;
+
+  bool get paused => pauseIncidentId != null;
 
   bool get ended => endedAt != null;
 
@@ -148,6 +154,7 @@ class RoundSession {
         'distance_m': travelledM,
         'last_lat': lastLat,
         'last_lng': lastLng,
+        'pause_incident_id': pauseIncidentId,
       };
 
   static RoundSession fromJson(Map<String, dynamic> j) => RoundSession(
@@ -166,6 +173,7 @@ class RoundSession {
         travelledM: (j['distance_m'] as num?)?.toDouble() ?? 0,
         lastLat: (j['last_lat'] as num?)?.toDouble(),
         lastLng: (j['last_lng'] as num?)?.toDouble(),
+        pauseIncidentId: j['pause_incident_id'] as String?,
       );
 }
 

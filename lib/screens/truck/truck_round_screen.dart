@@ -15,6 +15,9 @@ import '../../widgets/app_button.dart';
 import '../../widgets/app_icon.dart';
 import '../../widgets/app_top_bar.dart';
 import '../../widgets/map_parts.dart';
+import '../../widgets/app_sheet.dart';
+import 'truck_bins_screen.dart';
+import 'truck_incident_screen.dart';
 import 'truck_summary_screen.dart';
 
 /// เปิดรอบของงานนี้: ใช้รอบที่ค้างในเครื่อง → รอบบนเซิร์ฟเวอร์ (ติดตั้งแอปใหม่) → เริ่มรอบใหม่
@@ -168,7 +171,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
     });
     setState(() {
       _fix = fix;
-      if (!_manual) {
+      if (!_manual && !_s.paused) {
         _target = alertFor(_bins, _s, fix, cfg, dismissed: _dismissed);
         final id = _target?.bin.id;
         if (id != null && id != _lastAlertId) {
@@ -225,7 +228,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
     if (!mounted) return;
     setState(() {
       _manual = false;
-      _target = alertFor(_bins, _s, _fix, widget.bundle.settings, dismissed: _dismissed);
+      _target = _s.paused ? null : alertFor(_bins, _s, _fix, widget.bundle.settings, dismissed: _dismissed);
       _lastAlertId = _target?.bin.id;
       _pending = SyncQueue.count;
     });
@@ -312,6 +315,228 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
       ),
     );
     if (reason != null) await _record([b], MarkStatus.failed, reason: reason);
+  }
+
+  Future<void> _menu() async {
+    final c = context.colors;
+    final pick = await showAppSheet<String>(
+      context,
+      title: 'เมนูรอบเก็บ',
+      children: (ctx) => [
+        SheetRow(
+          key: const Key('menu-list'),
+          divider: false,
+          title: 'รายการจุด',
+          subtitle: 'ค้นหาและดูสถานะทุกจุด',
+          onTap: () => Navigator.of(ctx).pop('list'),
+        ),
+        SheetRow(
+          key: const Key('menu-incident'),
+          title: 'แจ้งเหตุขัดข้อง',
+          titleColor: c.statusFailed,
+          subtitle: 'รถเสีย ถนนปิด รถเต็ม ส่งถึงหัวหน้างานทันที',
+          onTap: () => Navigator.of(ctx).pop('incident'),
+        ),
+        SheetRow(
+          key: const Key('menu-summary'),
+          title: 'สรุปและจบรอบ',
+          onTap: () => Navigator.of(ctx).pop('summary'),
+        ),
+      ],
+    );
+    if (!mounted) return;
+    switch (pick) {
+      case 'list':
+        final b = await Navigator.of(context).push<TruckBin>(MaterialPageRoute(
+          builder: (_) => TruckBinsScreen(bins: _bins, session: _s, fix: _fix, title: widget.title),
+        ));
+        if (b != null && mounted) {
+          _follow = false;
+          if (AppServices.instance.showMap) _map.move(LatLng(b.lat, b.lng), 18);
+          _openBin(b);
+        }
+      case 'incident':
+        await _incident();
+      case 'summary':
+        await _openSummary();
+    }
+  }
+
+  Future<void> _incident() async {
+    final r = await Navigator.of(context).push<IncidentReport>(MaterialPageRoute(
+      builder: (_) => TruckIncidentScreen(bins: _bins, fix: _fix),
+    ));
+    if (r == null || !mounted) return;
+    await SyncQueue.add({
+      'op': 'incident',
+      'id': r.id,
+      'round_id': _s.id,
+      'kind': r.kind,
+      'note': r.note,
+      'near_bin': r.nearBin?.code,
+      'lat': _fix?.lat,
+      'lng': _fix?.lng,
+      'pause': r.pause,
+      'at': DateTime.now().toUtc().toIso8601String(),
+    });
+    if (r.pause) _s.pauseIncidentId = r.id;
+    await RoundStore.save(_s);
+    if (!mounted) return;
+    setState(() {
+      if (r.pause) {
+        _target = null;
+        _manual = false;
+      }
+      _pending = SyncQueue.count;
+    });
+    _flush();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('แจ้งเหตุ "${r.kind}" ถึงหัวหน้างานแล้ว')));
+  }
+
+  Future<void> _resume() async {
+    final id = _s.pauseIncidentId;
+    if (id == null) return;
+    await SyncQueue.add({'op': 'resume', 'incident_id': id, 'at': DateTime.now().toUtc().toIso8601String()});
+    _s.pauseIncidentId = null;
+    await RoundStore.save(_s);
+    if (!mounted) return;
+    setState(() {
+      _pending = SyncQueue.count;
+      _target = alertFor(_bins, _s, _fix, widget.bundle.settings, dismissed: _dismissed);
+      _lastAlertId = _target?.bin.id;
+    });
+    _flush();
+  }
+
+  /// M7 · แจ้งตำแหน่งจริงของถัง (ยืนอยู่ตรงถัง) หมุดยังไม่ย้ายจนกว่าหัวหน้างานจะอนุมัติ
+  Future<void> _reportLocation(TruckBin b) async {
+    final c = context.colors;
+    final fix = _fix;
+    final minAcc = widget.bundle.settings.requestMinAccuracyM;
+    final d = fix == null ? null : distanceM(fix.lat, fix.lng, b.lat, b.lng);
+    final ok = fix != null && fix.accuracy <= minAcc;
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: c.bgSurfaceRaised,
+        title: Text('แจ้งตำแหน่งจริงของ ${b.code}', style: AppText.title.copyWith(color: c.textPrimary)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (AppServices.instance.showMap && fix != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    height: 170,
+                    child: FlutterMap(
+                      options: MapOptions(
+                        initialCameraFit: CameraFit.coordinates(
+                          coordinates: [LatLng(b.lat, b.lng), LatLng(fix.lat, fix.lng)],
+                          padding: const EdgeInsets.all(40),
+                          maxZoom: 19,
+                        ),
+                        interactionOptions: const InteractionOptions(flags: InteractiveFlag.none),
+                      ),
+                      children: [
+                        const AppMapTiles(satellite: true),
+                        PolylineLayer(polylines: [
+                          Polyline(
+                            points: [LatLng(b.lat, b.lng), LatLng(fix.lat, fix.lng)],
+                            color: Colors.white,
+                            strokeWidth: 2,
+                          ),
+                        ]),
+                        MarkerLayer(markers: [
+                          Marker(
+                            point: LatLng(b.lat, b.lng),
+                            width: 40,
+                            height: 40,
+                            child: MapPinMarker(label: 'เดิม', color: c.statusFailed, size: 38),
+                          ),
+                          Marker(
+                            point: LatLng(fix.lat, fix.lng),
+                            width: 20,
+                            height: 20,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: c.statusCollected,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white, width: 3),
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ],
+                    ),
+                  ),
+                ),
+              if (AppServices.instance.showMap && fix != null) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    MapPinMarker(label: '', color: c.statusFailed, size: 12),
+                    const SizedBox(width: 4),
+                    Text('หมุดเดิม', style: AppText.caption.copyWith(color: c.textSecondary)),
+                    const SizedBox(width: 12),
+                    MapPinMarker(label: '', color: c.statusCollected, size: 12),
+                    const SizedBox(width: 4),
+                    Text('ที่คุณยืน', style: AppText.caption.copyWith(color: c.textSecondary)),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              Text('ยืนอยู่ตรงถังจริงใช่ไหม', style: AppText.headline.copyWith(color: c.textPrimary)),
+              Text(
+                fix == null
+                    ? 'ยังไม่มีตำแหน่ง GPS รอสักครู่'
+                    : 'ห่างจากหมุดเดิม ${formatDistance(d!)} · GPS ±${fix.accuracy.round()} ม.',
+                key: const Key('location-detail'),
+                style: AppText.body.copyWith(color: c.textSecondary),
+              ),
+              if (fix != null && !ok)
+                Text('GPS ยังไม่แม่นพอ (ต้องดีกว่า ±$minAcc ม.) ยืนนิ่ง ๆ ที่โล่งสักครู่แล้วลองใหม่',
+                    style: AppText.label.copyWith(color: c.statusFailed)),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(color: c.bgSubtle, borderRadius: BorderRadius.circular(10)),
+                child: Text('หมุดจะยังไม่ย้ายจนกว่าหัวหน้างานจะอนุมัติ',
+                    style: AppText.caption.copyWith(color: c.textSecondary)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('ยกเลิก')),
+          FilledButton(
+            key: const Key('location-send'),
+            onPressed: ok ? () => Navigator.of(ctx).pop(true) : null,
+            child: const Text('ส่งคำขอ'),
+          ),
+        ],
+      ),
+    );
+    if (send != true || fix == null || !mounted) return;
+    await SyncQueue.add({
+      'op': 'location',
+      'id': newUuid(),
+      'round_id': _s.id,
+      'bin_id': b.id,
+      'lat': fix.lat,
+      'lng': fix.lng,
+      'accuracy_m': fix.accuracy,
+      'at': DateTime.now().toUtc().toIso8601String(),
+    });
+    if (!mounted) return;
+    setState(() => _pending = SyncQueue.count);
+    _flush();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('ส่งคำขอย้ายหมุด ${b.code} แล้ว รอหัวหน้างานอนุมัติ')));
   }
 
   Future<void> _openSummary({TruckBin? focus}) async {
@@ -612,9 +837,7 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
             Center(
               child: TextButton.icon(
                 key: const Key('report-location'),
-                onPressed: () => ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(const SnackBar(content: Text('แจ้งตำแหน่งจริง (M7) จะเพิ่มในขั้นถัดไป'))),
+                onPressed: () => _reportLocation(b),
                 icon: AppIcon('pin', size: 18, color: c.textSecondary),
                 label: Text('หมุดไม่ตรงถัง? แจ้งตำแหน่งจริงให้หัวหน้างาน',
                     style: AppText.label.copyWith(color: c.textSecondary)),
@@ -650,8 +873,8 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
           TopBarButton(
             key: const Key('round-menu'),
             icon: 'more',
-            tooltip: 'สรุปและจบรอบ',
-            onPressed: _openSummary,
+            tooltip: 'เมนู',
+            onPressed: _menu,
           ),
         ],
       ),
@@ -680,7 +903,30 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
                 ),
               ),
             ),
-          if (_target != null)
+          if (_s.paused)
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 16,
+              child: SafeArea(
+                top: false,
+                child: Container(
+                  key: const Key('pause-banner'),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: c.tintFailed, borderRadius: BorderRadius.circular(16)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('พักรอบอยู่ · ไม่แจ้งเตือนจุด', style: AppText.headline.copyWith(color: c.statusFailed)),
+                      const SizedBox(height: 10),
+                      AppButton(key: const Key('resume-round'), label: 'กลับมาเก็บต่อ', onPressed: _resume),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else if (_target != null)
             Positioned(left: 0, right: 0, bottom: 0, child: _panel(c, _target!))
           else if (allDone)
             Positioned(

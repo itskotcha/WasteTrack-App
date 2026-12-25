@@ -1,5 +1,5 @@
 -- WasteTrack: ภาพรวมวันนี้ของหัวหน้าฝ่าย (S2)
--- รันหลัง 08 · รันซ้ำได้
+-- รันหลัง 21 (ใช้ collection_rounds.trial และ truck_incidents) · รันซ้ำได้
 --
 -- ยังไม่มีตารางรถ (ทะเบียน) — "รถวันนี้" จึงแสดงตามรอบเก็บของวันนั้น (เส้นทาง + มือถือประจำรถ)
 -- เรียกได้เฉพาะบัญชีหัวหน้าฝ่าย / ผู้ดูแลระบบ (ตรวจด้วย is_supervisor())
@@ -24,6 +24,7 @@ begin
     from public.collection_rounds cr
     join public.routes r on r.id = cr.route_id
     where (cr.started_at at time zone 'Asia/Bangkok')::date = d
+      and not cr.trial   -- รอบเส้นทางทดลองไม่นับ (คอลัมน์จาก 20)
   ),
   per_round as (
     select ro.id, ro.route_code, ro.route_name, ro.device_id, ro.started_at, ro.ended_at,
@@ -65,7 +66,15 @@ begin
       group by s.reason order by count(*) desc limit 1),
     'pending_requests', (select count(*) from public.bin_location_requests where status = 'pending'),
     'oldest_request_at', (select min(created_at) from public.bin_location_requests where status = 'pending'),
-    'new_complaints', (select count(*) from public.complaints where status = 'new')
+    'new_complaints', (select count(*) from public.complaints where status = 'new'),
+    -- เหตุขัดข้องจากรถวันนี้ (ตาราง truck_incidents จาก 21) ยังไม่ได้รับทราบขึ้นก่อน
+    'incidents', coalesce((select json_agg(json_build_object(
+        'id', i.id, 'plate', v.plate, 'kind', i.kind, 'note', i.note, 'near_bin', i.near_bin,
+        'lat', i.lat, 'lng', i.lng, 'pause', i.pause, 'resumed_at', i.resumed_at,
+        'created_at', i.created_at, 'acknowledged_at', i.acknowledged_at
+      ) order by i.acknowledged_at is not null, i.created_at desc)
+      from public.truck_incidents i left join public.vehicles v on v.id = i.vehicle_id
+      where (i.created_at at time zone 'Asia/Bangkok')::date = d), '[]'::json)
   ) into res;
   return res;
 end;
