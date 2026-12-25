@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app.dart';
 import '../../data/app_prefs.dart';
+import '../../data/round_engine.dart';
 import '../../data/truck_repository.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_theme.dart';
@@ -87,9 +88,38 @@ class _TruckReadyScreenState extends State<TruckReadyScreen> with WidgetsBinding
       _battery = battery;
       _pending = AppPrefs.instance.truckPendingCount;
     });
+    await _sendPending();
     if (access == LocationAccess.granted && gps) await _measure();
     // โหลดใหม่ทุกครั้งที่เปิด (ตาราง/วันหยุดอาจเปลี่ยนระหว่างวัน) ถ้าไม่มีสัญญาณก็ใช้ข้อมูลเดิมในเครื่อง
     if (autoDownload) await _download(keepFresh: true);
+  }
+
+  bool _sending = false;
+  bool _sendFailed = false;
+
+  /// ส่งข้อมูลรอบก่อนที่ค้างในเครื่อง
+  Future<void> _sendPending() async {
+    if (AppPrefs.instance.truckPendingCount == 0 || _sending) return;
+    setState(() => _sending = true);
+    try {
+      final left = await SyncQueue.flush(AppServices.instance.truck);
+      if (mounted) {
+        setState(() {
+          _pending = left;
+          _sendFailed = false;
+        });
+      }
+    } catch (e) {
+      debugPrint('ส่งข้อมูลค้างไม่ได้: $e');
+      if (mounted) {
+        setState(() {
+          _pending = AppPrefs.instance.truckPendingCount;
+          _sendFailed = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
   }
 
   Future<void> _measure() async {
@@ -180,7 +210,14 @@ class _TruckReadyScreenState extends State<TruckReadyScreen> with WidgetsBinding
     };
     final pending = _pending == 0
         ? const _Item(_St.pass, 'ไม่มี')
-        : _Item(_St.fail, 'ค้าง $_pending รายการ จะส่งเองเมื่อมีสัญญาณ');
+        : _sending
+            ? _Item(_St.checking, 'กำลังส่ง $_pending รายการ…')
+            : _Item(
+                _St.fail,
+                _sendFailed ? 'ค้าง $_pending รายการ ส่งไม่ได้ ตรวจสัญญาณ' : 'ค้าง $_pending รายการ',
+                action: 'ส่ง',
+                onAction: _sendPending,
+              );
     final b = _bundle;
     final _Item route;
     if (_downloading) {

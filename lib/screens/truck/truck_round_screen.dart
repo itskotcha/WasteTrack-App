@@ -125,6 +125,8 @@ class _TruckRoundScreenState extends State<TruckRoundScreen> {
   void dispose() {
     _gpsSub?.cancel();
     _syncTimer?.cancel();
+    // ส่งที่เหลือ (เช่น ตำแหน่งรถล่าสุด) ก่อนออกจากหน้าแผนที่
+    SyncQueue.flush(AppServices.instance.truck).catchError((_) => SyncQueue.count);
     super.dispose();
   }
 

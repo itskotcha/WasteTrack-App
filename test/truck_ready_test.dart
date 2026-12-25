@@ -121,4 +121,20 @@ void main() {
     }, truck: offline);
     expect(find.textContaining('ผ่านแล้ว 6 / 6'), findsOneWidget);
   });
+
+  testWidgets('M2: ข้อมูลค้างจากรอบก่อนส่งเองตอนตรวจ ส่งไม่ได้กดส่งใหม่ได้', (tester) async {
+    final offline = FakeTruckRepository()..syncOffline = true;
+    await pumpWasteTrack(tester, prefs: {
+      ..._paired,
+      'truck_pending': ['{"op":"pos","round_id":"r1","lat":18.3,"lng":99.5}'],
+    }, truck: offline);
+    expect(_inCheck('ข้อมูลค้างส่งจากรอบก่อน', 'ส่งไม่ได้'), findsOneWidget);
+    expect(find.textContaining('ผ่านแล้ว 5 / 6'), findsOneWidget);
+
+    offline.syncOffline = false;
+    await _tapKey(tester, const ValueKey('action-ข้อมูลค้างส่งจากรอบก่อน'));
+    expect(_inCheck('ข้อมูลค้างส่งจากรอบก่อน', 'ไม่มี'), findsOneWidget);
+    expect(offline.synced.single['op'], 'pos');
+    expect(find.textContaining('ผ่านแล้ว 6 / 6'), findsOneWidget);
+  });
 }
