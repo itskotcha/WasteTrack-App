@@ -197,10 +197,11 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
     final jobs = jobsToday(_b, now);
     final sched = scheduledOn(_b, now);
     final trial = _b.routes.where((r) => r.code.toUpperCase() == 'TEST').firstOrNull;
+    // 5 วันทำงานถัดไป (ไม่แสดงวันที่ไม่ออกงาน เช่น เสาร์ อาทิตย์)
     final week = [
       for (final d in scheduleFor(_b))
-        if (d.day.isAfter(dateOnly(now)) && d.day.difference(dateOnly(now)).inDays <= 6) d,
-    ];
+        if (d.day.isAfter(dateOnly(now)) && (!d.off || d.holiday)) d,
+    ].take(5).toList();
 
     final String idleTitle;
     final String idleSub;
@@ -322,7 +323,7 @@ class _TruckTodayScreenState extends State<TruckTodayScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Text('ตารางสัปดาห์นี้', style: AppText.headline.copyWith(color: c.textPrimary)),
+              Text('วันทำงานถัดไป', style: AppText.headline.copyWith(color: c.textPrimary)),
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16),

@@ -524,6 +524,8 @@ class FakeTruckRepository implements TruckRepository {
             job(0, 'Day2'),
           if (todayHoliday) job(1, 'Day3', makeup: 'Day2', makeupFor: 0) else job(1, 'Day3'),
           job(2, 'Day1'),
+          {'day': d(3), 'off': true, 'jobs': []},
+          job(4, 'TEST'),
         ],
       },
       'progress': [

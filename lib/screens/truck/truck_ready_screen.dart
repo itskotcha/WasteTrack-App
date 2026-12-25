@@ -88,7 +88,8 @@ class _TruckReadyScreenState extends State<TruckReadyScreen> with WidgetsBinding
       _pending = AppPrefs.instance.truckPendingCount;
     });
     if (access == LocationAccess.granted && gps) await _measure();
-    if (autoDownload && !(_bundle?.isFresh(DateTime.now()) ?? false)) await _download();
+    // โหลดใหม่ทุกครั้งที่เปิด (ตาราง/วันหยุดอาจเปลี่ยนระหว่างวัน) ถ้าไม่มีสัญญาณก็ใช้ข้อมูลเดิมในเครื่อง
+    if (autoDownload) await _download(keepFresh: true);
   }
 
   Future<void> _measure() async {
@@ -113,7 +114,8 @@ class _TruckReadyScreenState extends State<TruckReadyScreen> with WidgetsBinding
     if (a == LocationAccess.granted && (_gps ?? false)) await _measure();
   }
 
-  Future<void> _download() async {
+  /// keepFresh: ถ้าข้อมูลในเครื่องเป็นของวันนี้อยู่แล้ว โหลดไม่สำเร็จก็ไม่ถือว่าไม่ผ่าน
+  Future<void> _download({bool keepFresh = false}) async {
     if (_downloading) return;
     setState(() {
       _downloading = true;
@@ -124,7 +126,10 @@ class _TruckReadyScreenState extends State<TruckReadyScreen> with WidgetsBinding
       if (mounted) setState(() => _bundle = b);
     } catch (e) {
       debugPrint('อัปเดตข้อมูลเส้นทางไม่ได้: $e');
-      if (mounted) setState(() => _downloadError = 'อัปเดตไม่ได้ ตรวจสัญญาณแล้วลองใหม่');
+      final fresh = _bundle?.isFresh(DateTime.now()) ?? false;
+      if (mounted && !(keepFresh && fresh)) {
+        setState(() => _downloadError = 'อัปเดตไม่ได้ ตรวจสัญญาณแล้วลองใหม่');
+      }
     } finally {
       if (mounted) setState(() => _downloading = false);
     }

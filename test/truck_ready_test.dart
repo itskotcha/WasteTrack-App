@@ -99,4 +99,26 @@ void main() {
     await _longPressSkip(tester);
     expect(find.byKey(const Key('today-job')), findsOneWidget);
   });
+
+  testWidgets('M2: ข้อมูลในเครื่องเป็นของวันนี้แล้ว ก็ยังโหลดใหม่ทุกครั้งที่เปิด', (tester) async {
+    final first = FakeTruckRepository();
+    await pumpWasteTrack(tester, prefs: _paired, truck: first);
+    final json = AppPrefs.instance.truckBundleJson!;
+    final again = FakeTruckRepository();
+    await pumpWasteTrack(tester, prefs: {
+      ..._paired,
+      'truck_bundle': json,
+      'truck_bundle_at': DateTime.now().toIso8601String(),
+    }, truck: again);
+    expect(again.calls, contains('bundle'));
+
+    // ไม่มีสัญญาณ แต่ข้อมูลเป็นของวันนี้ → ยังผ่าน
+    final offline = FakeTruckRepository()..bundleOffline = true;
+    await pumpWasteTrack(tester, prefs: {
+      ..._paired,
+      'truck_bundle': json,
+      'truck_bundle_at': DateTime.now().toIso8601String(),
+    }, truck: offline);
+    expect(find.textContaining('ผ่านแล้ว 6 / 6'), findsOneWidget);
+  });
 }

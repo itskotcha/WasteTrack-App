@@ -39,6 +39,9 @@ void main() {
     expect(find.text('วันที่ 3 · Day3'), findsOneWidget);
     expect(find.text('วันที่ 1 · Day1'), findsOneWidget);
     expect(find.byKey(const Key('trial-route')), findsOneWidget);
+    // วันที่ไม่ออกงานไม่แสดงในรายการวันทำงานถัดไป
+    expect(find.text('วันทำงานถัดไป'), findsOneWidget);
+    expect(find.text('ไม่ออกงาน'), findsNothing);
 
     await _tapKey(tester, const Key('start-round'));
     expect(find.textContaining('แผนที่ระหว่างเก็บ'), findsOneWidget);
